@@ -174,7 +174,15 @@ export default function HomePage() {
   const filteredListings = useMemo(() => {
     const list = allListings.filter((item) => {
       // Country matching
-      const itemCountry = item.country || (['Seoul', 'Ansan'].includes(item.city) ? 'South Korea' : ['Tokyo', 'Osaka'].includes(item.city) ? 'Japan' : 'Nepal');
+      const itemCountry = item.country || (
+        ['Delhi NCR', 'Delhi', 'New Delhi', 'Mumbai', 'Bengaluru', 'Bangalore', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(item.city)
+          ? 'India'
+          : ['Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'].includes(item.city)
+          ? 'South Korea'
+          : ['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'].includes(item.city)
+          ? 'Japan'
+          : 'Nepal'
+      );
       const countryMatches = itemCountry.toLowerCase() === currentCountry.toLowerCase();
 
       // City matching

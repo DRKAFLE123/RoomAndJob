@@ -58,6 +58,8 @@ export interface Listing {
   category: RoomCategory | JobCategory | ThoughtCategory | string;
   price: number; // Monthly rent or salary (0 for thoughts)
   pricePeriod?: 'month' | 'day' | 'hour';
+  deposit?: number;
+  vacancies?: number;
   commissionAmount: number;
   commissionPercent: number;
   country?: string;
@@ -81,7 +83,9 @@ export interface Listing {
   facilities?: string[];
   jobType?: 'Full-time' | 'Part-time' | 'Weekend' | 'Remote' | 'Internship';
   workplaceType?: string; // e.g. 'Home / Private Residence', 'Corporate Office / Desk', 'Hospital / Clinic', 'Factory', 'Restaurant', etc.
+  workingHours?: string;
   requirements?: string;
+  description?: string;
   videoUrl?: string; // Video walkthrough link (TikTok, Facebook, YouTube, Reels)
   videoPlatform?: 'tiktok' | 'facebook' | 'youtube' | 'instagram' | 'other';
   remarks?: string; // Landlord extra notes / special terms
@@ -101,7 +105,7 @@ export interface Listing {
 
 export interface SponsoredBanner {
   id: string;
-  country: 'Nepal' | 'South Korea' | 'Japan' | 'Global';
+  country: 'Nepal' | 'India' | 'South Korea' | 'Japan' | 'Global';
   city?: string;
   category: 'moving' | 'furniture' | 'internet' | 'scooter' | 'training' | 'other' | string;
   partnerName: string;

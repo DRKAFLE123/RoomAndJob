@@ -49,6 +49,7 @@ export interface CountryOption {
 
 export const COUNTRIES: CountryOption[] = [
   { code: 'NP', name: 'Nepal', flag: '🇳🇵', flagUrl: 'https://flagcdn.com/w40/np.png', currency: 'NPR', currencySymbol: 'Rs' },
+  { code: 'IN', name: 'India', flag: '🇮🇳', flagUrl: 'https://flagcdn.com/w40/in.png', currency: 'INR', currencySymbol: '₹' },
   { code: 'KR', name: 'South Korea', flag: '🇰🇷', flagUrl: 'https://flagcdn.com/w40/kr.png', currency: 'KRW', currencySymbol: '₩' },
   { code: 'JP', name: 'Japan', flag: '🇯🇵', flagUrl: 'https://flagcdn.com/w40/jp.png', currency: 'JPY', currencySymbol: '¥' },
 ];

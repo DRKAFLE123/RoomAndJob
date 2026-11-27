@@ -368,12 +368,21 @@ export default function ListingDetailPage() {
   };
 
   const formatPrice = (price: number, city: string) => {
+    if (['Delhi NCR', 'Bengaluru', 'Mumbai', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(city) || listing.country === 'India') return `₹${price.toLocaleString()}`;
     if (city === 'Seoul') return `₩${price.toLocaleString()}`;
     if (city === 'Tokyo') return `¥${price.toLocaleString()}`;
     return `NPR ${price.toLocaleString()}`;
   };
 
-  const listingCountry = listing.country || (['Seoul', 'Ansan'].includes(listing.city) ? 'South Korea' : ['Tokyo', 'Osaka'].includes(listing.city) ? 'Japan' : 'Nepal');
+  const listingCountry = listing.country || (
+    ['Delhi NCR', 'Delhi', 'New Delhi', 'Mumbai', 'Bengaluru', 'Bangalore', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(listing.city)
+      ? 'India'
+      : ['Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'].includes(listing.city)
+      ? 'South Korea'
+      : ['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'].includes(listing.city)
+      ? 'Japan'
+      : 'Nepal'
+  );
 
   const posterRawPhone = listing.posterPhone || '';
   const cleanPhone = posterRawPhone.replace(/[^0-9]/g, '');

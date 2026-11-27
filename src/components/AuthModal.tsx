@@ -65,6 +65,9 @@ export const AuthModal: React.FC = () => {
         if (savedPhone.startsWith('+977')) {
           setCountryCode('+977');
           setPhoneNumber(savedPhone.replace('+977', ''));
+        } else if (savedPhone.startsWith('+91')) {
+          setCountryCode('+91');
+          setPhoneNumber(savedPhone.replace('+91', ''));
         } else if (savedPhone.startsWith('+82')) {
           setCountryCode('+82');
           setPhoneNumber(savedPhone.replace('+82', ''));
@@ -309,6 +312,7 @@ export const AuthModal: React.FC = () => {
                     className="bg-transparent px-3 py-2.5 text-xs font-bold text-[#073B70] outline-none border-r border-[#DDE3EA] cursor-pointer"
                   >
                     <option value="+977">🇳🇵 +977</option>
+                    <option value="+91">🇮🇳 +91</option>
                     <option value="+82">🇰🇷 +82</option>
                     <option value="+81">🇯🇵 +81</option>
                   </select>

@@ -66,6 +66,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
   };
 
   const formatPrice = (price: number, city: string) => {
+    if (['Delhi NCR', 'Bengaluru', 'Mumbai', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(city)) return `₹${price.toLocaleString()}`;
     if (city === 'Seoul') return `₩${price.toLocaleString()}`;
     if (city === 'Tokyo') return `¥${price.toLocaleString()}`;
     return `NPR ${price.toLocaleString()}`;

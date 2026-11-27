@@ -233,8 +233,9 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   };
 
   const formatPrice = (price: number, city: string) => {
-    if (city === 'Seoul') return `₩${price.toLocaleString()}`;
-    if (city === 'Tokyo') return `¥${price.toLocaleString()}`;
+    if (['Delhi NCR', 'Bengaluru', 'Mumbai', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(city) || listing.country === 'India') return `₹${price.toLocaleString()}`;
+    if (['Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'].includes(city) || listing.country === 'South Korea') return `₩${price.toLocaleString()}`;
+    if (['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'].includes(city) || listing.country === 'Japan') return `¥${price.toLocaleString()}`;
     return `NPR ${price.toLocaleString()}`;
   };
 

@@ -1,5 +1,5 @@
 export interface StarterArea {
-  country: 'Nepal' | 'South Korea' | 'Japan';
+  country: 'Nepal' | 'India' | 'South Korea' | 'Japan';
   city: string;
   district: string;
   nameEn: string;
@@ -13,7 +13,7 @@ export interface CityOption {
   value: string;
   labelEn: string;
   labelLocal: string;
-  country: 'Nepal' | 'South Korea' | 'Japan';
+  country: 'Nepal' | 'India' | 'South Korea' | 'Japan';
 }
 
 export const CITIES_CONFIG: CityOption[] = [
@@ -26,6 +26,15 @@ export const CITIES_CONFIG: CityOption[] = [
   { value: 'Butwal', labelEn: 'Butwal', labelLocal: 'बुटवल', country: 'Nepal' },
   { value: 'Dhangadhi', labelEn: 'Dhangadhi', labelLocal: 'धनगढी', country: 'Nepal' },
   { value: 'Chitwan', labelEn: 'Chitwan', labelLocal: 'चितवन / भरतपुर', country: 'Nepal' },
+
+  // India
+  { value: 'Delhi NCR', labelEn: 'Delhi NCR', labelLocal: 'दिल्ली एन.सी.आर', country: 'India' },
+  { value: 'Bengaluru', labelEn: 'Bengaluru', labelLocal: 'बेंगलुरु', country: 'India' },
+  { value: 'Mumbai', labelEn: 'Mumbai', labelLocal: 'मुंबई', country: 'India' },
+  { value: 'Pune', labelEn: 'Pune', labelLocal: 'पुणे', country: 'India' },
+  { value: 'Hyderabad', labelEn: 'Hyderabad', labelLocal: 'हैदराबाद', country: 'India' },
+  { value: 'Kolkata', labelEn: 'Kolkata', labelLocal: 'कोलकाता', country: 'India' },
+  { value: 'Chandigarh', labelEn: 'Chandigarh', labelLocal: 'चंडीगढ़', country: 'India' },
 
   // South Korea
   { value: 'Seoul', labelEn: 'Seoul', labelLocal: '서울', country: 'South Korea' },
@@ -53,6 +62,16 @@ export const CITIES_BY_COUNTRY: Record<string, string[]> = {
     'Butwal',
     'Dhangadhi',
     'Chitwan',
+  ],
+  India: [
+    'All Cities',
+    'Delhi NCR',
+    'Bengaluru',
+    'Mumbai',
+    'Pune',
+    'Hyderabad',
+    'Kolkata',
+    'Chandigarh',
   ],
   'South Korea': ['All Cities', 'Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'],
   Japan: ['All Cities', 'Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'],
@@ -318,6 +337,34 @@ export const STARTER_AREAS: StarterArea[] = [
   { country: 'South Korea', city: 'Busan', district: 'Haeundae-gu', nameEn: 'Haeundae', nameNe: 'हेउन्दे', aliases: 'Haeundae Beach', municipality: 'Busan Metropolitan City', ward: null },
 
   { country: 'South Korea', city: 'Daegu', district: 'Jung-gu', nameEn: 'Dongseong-ro', nameNe: 'दोङ्सोङ्रो', aliases: 'Banwoldang Station', municipality: 'Daegu Metropolitan City', ward: null },
+
+  // =========================================================================
+  // 9. INDIA (Major Metro Hubs)
+  // =========================================================================
+  { country: 'India', city: 'Delhi NCR', district: 'South Delhi', nameEn: 'Lajpat Nagar', nameNe: 'लाजपत नगर', aliases: 'Central Market, Metro Line', municipality: 'Delhi Municipal Corp', ward: null },
+  { country: 'India', city: 'Delhi NCR', district: 'South Delhi', nameEn: 'Saket', nameNe: 'साकेत', aliases: 'Select Citywalk Mall, Metro', municipality: 'Delhi Municipal Corp', ward: null },
+  { country: 'India', city: 'Delhi NCR', district: 'South Delhi', nameEn: 'Hauz Khas', nameNe: 'हौज खास', aliases: 'HKV, IIT Delhi, Metro', municipality: 'Delhi Municipal Corp', ward: null },
+  { country: 'India', city: 'Delhi NCR', district: 'North Delhi', nameEn: 'North Campus / GTB Nagar', nameNe: 'नर्थ क्याम्पस / जीटीबी नगर', aliases: 'Delhi University, Hudson Lane', municipality: 'Delhi Municipal Corp', ward: null },
+  { country: 'India', city: 'Delhi NCR', district: 'Gautam Buddha Nagar', nameEn: 'Noida Sector 62', nameNe: 'नोएडा सेक्टर ६२', aliases: 'IT Hub, Electronic City Metro', municipality: 'Noida Authority', ward: null },
+  { country: 'India', city: 'Delhi NCR', district: 'Gurugram', nameEn: 'Cyber City Gurgaon', nameNe: 'साइबर सिटी गुड़गाँव', aliases: 'DLF Phase 2, Rapid Metro', municipality: 'Gurugram MC', ward: null },
+
+  { country: 'India', city: 'Bengaluru', district: 'Bengaluru Urban', nameEn: 'Koramangala', nameNe: 'कोरामंगला', aliases: 'Sony World Junction, 5th Block', municipality: 'BBMP', ward: null },
+  { country: 'India', city: 'Bengaluru', district: 'Bengaluru Urban', nameEn: 'Indiranagar', nameNe: 'इन्दिरा नगर', aliases: '100ft Road, Metro', municipality: 'BBMP', ward: null },
+  { country: 'India', city: 'Bengaluru', district: 'Bengaluru Urban', nameEn: 'HSR Layout', nameNe: 'एच.एस.आर लेआउट', aliases: 'Sector 1 to 7, Startups', municipality: 'BBMP', ward: null },
+  { country: 'India', city: 'Bengaluru', district: 'Bengaluru Urban', nameEn: 'Whitefield', nameNe: 'ह्वाइटफिल्ड', aliases: 'ITPB, Hope Farm', municipality: 'BBMP', ward: null },
+
+  { country: 'India', city: 'Mumbai', district: 'Mumbai Suburban', nameEn: 'Andheri West', nameNe: 'अन्धेरी वेस्ट', aliases: 'Lokhandwala, Metro Line 1', municipality: 'BMC', ward: null },
+  { country: 'India', city: 'Mumbai', district: 'Mumbai Suburban', nameEn: 'Bandra West', nameNe: 'बान्ड्रा वेस्ट', aliases: 'Hill Road, Linking Road', municipality: 'BMC', ward: null },
+  { country: 'India', city: 'Mumbai', district: 'Mumbai Suburban', nameEn: 'Powai', nameNe: 'पोवई', aliases: 'IIT Bombay, Hiranandani', municipality: 'BMC', ward: null },
+
+  { country: 'India', city: 'Pune', district: 'Pune', nameEn: 'Viman Nagar', nameNe: 'विमान नगर', aliases: 'Phoenix Marketcity, Symbiosis', municipality: 'PMC', ward: null },
+  { country: 'India', city: 'Pune', district: 'Pune', nameEn: 'Hinjewadi', nameNe: 'हिंजेवडी', aliases: 'Rajiv Gandhi Infotech Park', municipality: 'PMC', ward: null },
+
+  { country: 'India', city: 'Hyderabad', district: 'Hyderabad', nameEn: 'Hitec City', nameNe: 'हाइटेक सिटी', aliases: 'Cyber Towers, Madhapur', municipality: 'GHMC', ward: null },
+  { country: 'India', city: 'Hyderabad', district: 'Hyderabad', nameEn: 'Gachibowli', nameNe: 'गाचीबोवली', aliases: 'Financial District', municipality: 'GHMC', ward: null },
+
+  { country: 'India', city: 'Kolkata', district: 'North 24 Parganas', nameEn: 'Salt Lake Sector V', nameNe: 'सल्ट लेक सेक्टर ५', aliases: 'IT Hub, Karunamoyee', municipality: 'Bidhannagar MC', ward: null },
+  { country: 'India', city: 'Chandigarh', district: 'Chandigarh', nameEn: 'Sector 17', nameNe: 'सेक्टर १७', aliases: 'City Centre Plaza', municipality: 'MCC', ward: null },
 
   // =========================================================================
   // 10. JAPAN

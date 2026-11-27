@@ -37,7 +37,7 @@ export function Footer() {
             </Link>
             
             <p className="text-xs text-gray-500 leading-relaxed">
-              Nepal, South Korea &amp; Japan&apos;s direct Room and Job marketplace with <strong>Zero Hidden Costs</strong>. Transparent mediator connection for Persons [P] and Agencies [A].
+              Nepal, India, South Korea &amp; Japan&apos;s direct Room and Job marketplace with <strong>Zero Hidden Costs</strong>. Transparent mediator connection for Persons [P] and Agencies [A].
             </p>
 
             <div className="space-y-1.5 pt-1 text-xs">
@@ -228,7 +228,9 @@ export function Footer() {
           <div className="flex items-center gap-2 flex-wrap">
             <Globe className="w-4 h-4 text-[#073B70] shrink-0" />
             <span className="font-bold text-[#073B70]">Supported Regions:</span>
-            <span>🇳🇵 Nepal (Kathmandu, Lalitpur, Bhaktapur, Pokhara, Dhangadhi, Butwal)</span>
+            <span>🇳🇵 Nepal</span>
+            <span>•</span>
+            <span>🇮🇳 India (Delhi NCR, Mumbai, Bengaluru)</span>
             <span>•</span>
             <span>🇰🇷 South Korea (Seoul, Incheon, Gyeonggi)</span>
             <span>•</span>
@@ -236,7 +238,7 @@ export function Footer() {
           </div>
 
           <div className="text-[11px] text-gray-400">
-            Platform Currency: NPR (Rs) • KRW (₩) • JPY (¥)
+            Platform Currency: NPR (Rs) • INR (₹) • KRW (₩) • JPY (¥)
           </div>
         </div>
 

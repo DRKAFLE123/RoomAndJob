@@ -165,19 +165,25 @@ function PostPageContent() {
   const [commissionPercent, setCommissionPercent] = useState<number>(10);
   
   // Country & Location (Strictly scoped by top nav selection)
-  const [currentCountry, setCurrentCountry] = useState<'Nepal' | 'South Korea' | 'Japan'>('Nepal');
+  const [currentCountry, setCurrentCountry] = useState<'Nepal' | 'India' | 'South Korea' | 'Japan'>('Nepal');
   const [city, setCity] = useState<string>('Kathmandu');
   const [areaInput, setAreaInput] = useState<string>('');
   const [selectedArea, setSelectedArea] = useState<string>('');
   const [landmark, setLandmark] = useState<string>('');
 
+  // Currency symbol helper based on current country
+  const currencySymbol = currentCountry === 'India' ? '₹' : currentCountry === 'South Korea' ? '₩' : currentCountry === 'Japan' ? '¥' : 'NPR';
+
   // Sync country with localStorage if user previously selected in Navbar
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('roomandjob_country') as 'Nepal' | 'South Korea' | 'Japan';
-      if (saved && (saved === 'Nepal' || saved === 'South Korea' || saved === 'Japan')) {
+      const saved = localStorage.getItem('roomandjob_country') as 'Nepal' | 'India' | 'South Korea' | 'Japan';
+      if (saved && (saved === 'Nepal' || saved === 'India' || saved === 'South Korea' || saved === 'Japan')) {
         setCurrentCountry(saved);
-        if (saved === 'South Korea') {
+        if (saved === 'India') {
+          setCity('Delhi NCR');
+          setSelectedArea('Lajpat Nagar');
+        } else if (saved === 'South Korea') {
           setCity('Seoul');
           setSelectedArea('Sinrim-dong');
         } else if (saved === 'Japan') {
@@ -192,12 +198,15 @@ function PostPageContent() {
   }, []);
 
   const handleCountryChange = (c: string) => {
-    const countryName = (c === 'South Korea' || c === 'Japan' || c === 'Nepal') ? c : 'Nepal';
+    const countryName = (c === 'India' || c === 'South Korea' || c === 'Japan' || c === 'Nepal') ? c : 'Nepal';
     setCurrentCountry(countryName);
     if (typeof window !== 'undefined') {
       localStorage.setItem('roomandjob_country', countryName);
     }
-    if (countryName === 'South Korea') {
+    if (countryName === 'India') {
+      setCity('Delhi NCR');
+      setSelectedArea('Lajpat Nagar');
+    } else if (countryName === 'South Korea') {
       setCity('Seoul');
       setSelectedArea('Sinrim-dong');
     } else if (countryName === 'Japan') {
@@ -1051,12 +1060,12 @@ function PostPageContent() {
               {/* Rent / Salary */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  {postType === 'ROOM' ? 'Monthly Rent (NPR)' : 'Monthly Salary (NPR)'}{' '}
+                  {postType === 'ROOM' ? `Monthly Rent (${currencySymbol})` : `Monthly Salary (${currencySymbol})`}{' '}
                   <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-xs text-gray-400">
-                    NPR
+                    {currencySymbol}
                   </span>
                   <input
                     type="number"
@@ -1073,7 +1082,7 @@ function PostPageContent() {
               {postType === 'ROOM' && (
                 <div>
                   <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                    Advance / Deposit (NPR) <span className="text-gray-400 font-normal">(Optional)</span>
+                    Advance / Deposit ({currencySymbol}) <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
                   <input
                     type="number"
