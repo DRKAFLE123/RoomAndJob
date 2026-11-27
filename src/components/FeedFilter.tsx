@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CITIES_BY_COUNTRY } from '@/data/starterAreas';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
+import { getRoomCategoriesForCountry } from '@/data/roomCategories';
 export { CITIES_BY_COUNTRY };
 
 export type SortOption = 'newest' | 'price_asc' | 'price_desc' | 'popular';
@@ -85,10 +86,10 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   const categories = activeTab === 'job' 
     ? ['All Jobs', ...getJobCategoriesForCountry(currentCountry)]
     : activeTab === 'room' 
-      ? ROOM_CATEGORIES 
+      ? ['All Rooms', ...getRoomCategoriesForCountry(currentCountry)] 
       : activeTab === 'thought'
         ? THOUGHT_CATEGORIES
-        : ['All Categories', 'Single Room', '1BHK Flat', '2BHK Flat', 'Shutter', 'Home Care & Elderly Care', 'Office Assistant & Receptionist', 'Seeker Looking', 'Area Question'];
+        : ['All Categories', ...getRoomCategoriesForCountry(currentCountry).slice(0, 4), ...getJobCategoriesForCountry(currentCountry).slice(0, 3), 'Seeker Looking', 'Area Question'];
 
   const getServiceChargeLabel = (val: string) => {
     switch (val) {

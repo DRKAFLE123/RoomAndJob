@@ -50,18 +50,8 @@ const THOUGHT_CATEGORIES = [
 ];
 
 import { getJobCategoriesForCountry, WORKPLACE_TYPES } from '@/data/jobCategories';
+import { getRoomCategoriesForCountry } from '@/data/roomCategories';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
-
-const ROOM_CATEGORIES = [
-  'Single Room',
-  '1BHK Flat',
-  '2BHK Flat',
-  '3BHK Flat',
-  'Apartment',
-  'Shutter',
-  'Hostel/PG Bed',
-  'Shared Room',
-];
 
 const ROOM_FACILITIES = [
   '24h Water',
@@ -203,6 +193,18 @@ function PostPageContent() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('roomandjob_country', countryName);
     }
+
+    // Cleanly clear selected category if not applicable to new country
+    if (category) {
+      const roomCats = getRoomCategoriesForCountry(countryName);
+      const jobCats = getJobCategoriesForCountry(countryName);
+      if (postType === 'ROOM' && !roomCats.includes(category)) {
+        setCategory('');
+      } else if (postType === 'JOB' && !jobCats.includes(category)) {
+        setCategory('');
+      }
+    }
+
     if (countryName === 'India') {
       setCity('Delhi NCR');
       setSelectedArea('Lajpat Nagar');
@@ -976,7 +978,7 @@ function PostPageContent() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {(postType === 'JOB' ? getJobCategoriesForCountry(currentCountry) : ROOM_CATEGORIES).map((cat) => (
+                    {(postType === 'JOB' ? getJobCategoriesForCountry(currentCountry) : getRoomCategoriesForCountry(currentCountry)).map((cat) => (
                       <button
                         key={cat}
                         type="button"

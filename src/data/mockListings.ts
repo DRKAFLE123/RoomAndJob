@@ -191,7 +191,7 @@ export const MOCK_LISTINGS: Listing[] = [
     id: '6',
     type: 'room',
     title: 'Clean One-Room (원룸) near Sinrim Station (Nepali Community)',
-    category: 'Single Room',
+    category: 'One-Room / Wonrum (원룸)',
     price: 450000, // KRW
     pricePeriod: 'month',
     commissionAmount: 45000,
@@ -848,6 +848,43 @@ export const MOCK_LISTINGS: Listing[] = [
     likesCount: 67,
     commentsCount: 11
   },
+  {
+    id: 'jp-tokyo-room-1',
+    type: 'room',
+    category: '1K - Room + Kitchen (1K)',
+    title: 'Modern 1K Apartment in Shin-Okubo (5 min to JR Yamanote Line)',
+    remarks: 'Sunlit and modern 1K apartment in prime Shinjuku / Shin-Okubo area. Features separate gas kitchen, auto-lock security, air conditioner, delivery box, and high-speed optical fiber internet. Foreigners and international students/workers warmly welcome (Guarantor company support available).',
+    description: 'Sunlit and modern 1K apartment in prime Shinjuku / Shin-Okubo area. Features separate gas kitchen, auto-lock security, air conditioner, delivery box, and high-speed optical fiber internet. Foreigners and international students/workers warmly welcome (Guarantor company support available).',
+    price: 78000,
+    pricePeriod: 'month',
+    deposit: 78000,
+    commissionAmount: 7800,
+    commissionPercent: 10,
+    country: 'Japan',
+    city: 'Tokyo',
+    area: 'Shin-Okubo',
+    landmark: 'JR Shin-Okubo Station 4 mins walk',
+    images: [
+      'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80'
+    ],
+    posterName: 'Sakura Real Estate Tokyo',
+    posterRole: 'Verified Agency',
+    posterType: 'agency',
+    posterPlan: 'BUSINESS',
+    isBadgeVerified: true,
+    posterPhone: '+818033445566',
+    isPhoneVerified: true,
+    posterRating: 4.9,
+    dealsCompleted: 28,
+    createdAt: '2h',
+    facilities: ['Wi-Fi', 'Attached Bathroom', 'Balcony', 'Air Conditioner', 'Auto-Lock'],
+    whoCanRent: 'Any',
+    likesCount: 38,
+    commentsCount: 6,
+    savesCount: 19,
+    status: 'ACTIVE'
+  },
 
   // =========================================================================
   // INDIA LISTINGS (Rooms, Flats & Jobs with Indian Agent [A] / Person [P])
@@ -855,7 +892,7 @@ export const MOCK_LISTINGS: Listing[] = [
   {
     id: 'in-delhi-1',
     type: 'room',
-    category: 'Flat',
+    category: '1 BHK Flat / Apartment',
     title: '1BHK Semi-Furnished Flat in Lajpat Nagar IV near Metro',
     remarks: 'Bright and airy 1BHK apartment located in Lajpat Nagar 4. Walking distance to Metro Violet Line. Includes modular kitchen, 24/7 water supply, power backup, and balcony. Ideal for professionals or small families.',
     description: 'Bright and airy 1BHK apartment located in Lajpat Nagar 4. Walking distance to Metro Violet Line. Includes modular kitchen, 24/7 water supply, power backup, and balcony. Ideal for professionals or small families.',
@@ -890,7 +927,7 @@ export const MOCK_LISTINGS: Listing[] = [
   {
     id: 'in-blr-1',
     type: 'room',
-    category: 'Single Room',
+    category: '1 RK (Room Kitchen)',
     title: 'Studio Room / 1RK in Koramangala 5th Block (All Amenities)',
     remarks: 'Independent studio room in prime Koramangala startup hub. 5 min walk to Sony World Junction. Fully furnished with bed, wardrobe, high-speed Wi-Fi, and attached private washroom.',
     description: 'Independent studio room in prime Koramangala startup hub. 5 min walk to Sony World Junction. Fully furnished with bed, wardrobe, high-speed Wi-Fi, and attached private washroom.',
@@ -960,7 +997,7 @@ export const MOCK_LISTINGS: Listing[] = [
   {
     id: 'in-mum-1',
     type: 'room',
-    category: 'Flat',
+    category: '2 BHK Flat / Apartment',
     title: '2BHK Scenic Lakeview Apartment in Powai near Hiranandani',
     remarks: 'Premium 2BHK flat in prime Powai location. Features modern fittings, modular kitchen, society clubhouse, gym, and 24/7 security. Ready to move in immediately.',
     description: 'Premium 2BHK flat in prime Powai location. Features modern fittings, modular kitchen, society clubhouse, gym, and 24/7 security. Ready to move in immediately.',
