@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getListingDetailUrl } from '@/utils/seoUrl';
+import { Logo } from '@/components/Logo';
 
 export default function SuperAdminPage() {
   const { user, logout } = useAuth();
@@ -179,12 +180,15 @@ export default function SuperAdminPage() {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto shadow-inner">
-              <Crown className="w-8 h-8" />
+          {/* Official Logo & Portal Title */}
+          <div className="flex flex-col items-center justify-center space-y-3 text-center">
+            <div className="bg-white rounded-2xl p-3 shadow-md border border-slate-200 inline-block">
+              <Logo size="md" />
             </div>
-            <h1 className="text-2xl font-black text-white">Super Admin Portal</h1>
-            <p className="text-xs text-slate-400">Restricted to Platform Executive &amp; Management</p>
+            <div className="space-y-1">
+              <h1 className="text-xl font-black text-white tracking-tight">Super Admin Portal</h1>
+              <p className="text-xs text-slate-400">Restricted to Platform Executive &amp; Management</p>
+            </div>
           </div>
 
           {authError && (
@@ -194,113 +198,50 @@ export default function SuperAdminPage() {
             </div>
           )}
 
-          {/* Method Tabs */}
-          <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800">
-            <button
-              type="button"
-              onClick={() => setLoginMode('EMAIL')}
-              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${
-                loginMode === 'EMAIL' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Email &amp; Password
-            </button>
-            <button
-              type="button"
-              onClick={() => setLoginMode('PIN')}
-              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${
-                loginMode === 'PIN' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Super PIN
-            </button>
-          </div>
-
           <div className="space-y-4">
-            {loginMode === 'EMAIL' ? (
-              <>
-                <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1.5">Super Admin Email</label>
-                  <input
-                    type="email"
-                    placeholder="digitalnomadsnpl@gmail.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-xs font-bold text-slate-300">Password</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="text-[10px] text-amber-400 hover:underline"
-                    >
-                      {showPassword ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="SuperPass!#"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleEmailPasswordLogin()}
-                      className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
-                    />
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isLoggingIn || !email || !password}
-                  onClick={() => handleEmailPasswordLogin()}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
-                >
-                  {isLoggingIn ? 'Authenticating Super Admin...' : 'Sign In as Super Admin'}
-                </button>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1.5">Enter Super Admin PIN</label>
-                  <div className="relative">
-                    <input
-                      type="password"
-                      placeholder="Enter PIN (Default: 9800)"
-                      value={pin}
-                      onChange={(e) => setPin(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handlePinLogin()}
-                      className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
-                    />
-                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isLoggingIn || !pin}
-                  onClick={() => handlePinLogin()}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
-                >
-                  {isLoggingIn ? 'Verifying Super Admin...' : 'Authenticate & Enter'}
-                </button>
-              </>
-            )}
-
-            {/* Quick Master Login for Dr. Kafle in Localhost */}
-            <div className="pt-3 border-t border-slate-800 text-center">
-              <button
-                type="button"
-                onClick={() => handleEmailPasswordLogin()}
-                className="text-xs text-amber-400 hover:text-amber-300 font-bold underline transition"
-              >
-                ⚡ 1-Click Instant Login (digitalnomadsnpl@gmail.com)
-              </button>
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1.5">Super Admin Email</label>
+              <input
+                type="email"
+                placeholder="digitalnomadsnpl@gmail.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition"
+              />
             </div>
+
+            <div>
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="text-xs font-bold text-slate-300">Password</label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="text-[10px] text-amber-400 hover:underline"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="SuperPass!#"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleEmailPasswordLogin()}
+                  className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
+                />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isLoggingIn || !email || !password}
+              onClick={() => handleEmailPasswordLogin()}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
+            >
+              {isLoggingIn ? 'Authenticating...' : 'Sign In as Super Admin'}
+            </button>
           </div>
 
           <div className="text-center pt-2">
@@ -320,20 +261,20 @@ export default function SuperAdminPage() {
       {/* Top Admin Bar */}
       <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-base shadow-md">
-              <Crown className="w-5 h-5" />
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="bg-white rounded-xl p-1.5 shadow-sm border border-slate-200">
+              <Logo size="sm" showText={false} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-base text-white tracking-tight">RoomAndJob</span>
+                <span className="font-black text-base text-white tracking-tight">Room<span className="text-[#FF8500]">And</span>Job</span>
                 <span className="bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                   Super Admin
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Neon PostgreSQL Live (us-east-1)</span>
+                <span>PostgreSQL Live</span>
               </div>
             </div>
           </Link>
