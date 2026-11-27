@@ -46,10 +46,13 @@ const COUNTRY_TO_SLUG: Record<string, string> = {
   Japan: 'japan',
 };
 
-// Tab Mappings (Bi-directional support for Rooms, Flats, Jobs, Thoughts)
+// Tab Mappings (Bi-directional support for Rooms, Flats, Jobs, Thoughts, and Home)
 const TAB_SLUG_MAP: Record<string, 'all' | 'room' | 'job' | 'thought'> = {
   all: 'all',
   listings: 'all',
+  'room-and-job': 'all',
+  'rooms-and-jobs': 'all',
+  'room-and-job-marketplace': 'all',
   // Room and Flat variations
   'rooms-and-flats': 'room',
   'rooms-flats': 'room',
@@ -78,7 +81,7 @@ const TAB_SLUG_MAP: Record<string, 'all' | 'room' | 'job' | 'thought'> = {
 };
 
 const TAB_TO_SLUG: Record<string, string> = {
-  all: '',
+  all: 'room-and-job',
   room: 'rooms-and-flats',
   job: 'jobs',
   thought: 'thoughts',
