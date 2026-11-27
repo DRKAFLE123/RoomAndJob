@@ -19,7 +19,9 @@ import {
   Lock, 
   ArrowRight,
   ArrowUpDown,
-  ChevronDown
+  ChevronDown,
+  X,
+  Search
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -266,6 +268,14 @@ export default function HomePage() {
     });
   }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, searchQuery, verifiedOnly, commissionFilter, sortBy]);
 
+  // Search Results Mode is active whenever user commits a search keyword
+  const isSearchMode = Boolean(searchQuery.trim());
+
+  const handleSearchSubmit = (_query?: string) => {
+    // Scroll directly to the top so the search bar docks and search results take 100% full screen
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
       
@@ -276,13 +286,14 @@ export default function HomePage() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         isSearchActive={isSearchActive}
+        isSearchMode={isSearchMode}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-12">
 
-        {/* Hero Banner / Highlight Carousel (Brand + Geo-Targeted Sponsored Ads: exclusively shown in All Listings / Home) */}
-        {activeTab === 'all' && (
+        {/* Hero Banner / Highlight Carousel (Brand + Geo-Targeted Sponsored Ads: exclusively shown in All Listings / Home when NOT searching) */}
+        {activeTab === 'all' && !isSearchMode && (
           <HeroBannerCarousel 
             currentCountry={currentCountry} 
             onPostClick={handleHeroPostClick} 
@@ -290,21 +301,30 @@ export default function HomePage() {
           />
         )}
 
-        {/* Scam Warning & Trust Alert Banner */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-amber-900 text-xs sm:text-sm mb-5 shadow-xs">
-          <div className="flex items-start sm:items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#D96A00] flex-shrink-0 mt-0.5 sm:mt-0" />
-            <span className="leading-snug">
-              <strong>Trust &amp; Safety:</strong> Deal directly with verified persons [P] and agencies [A]. Always inspect the room or verify job terms in person before paying any agreed service charge.
-            </span>
+        {/* Scam Warning & Trust Alert Banner (Hidden during search to dedicate full vertical space to results) */}
+        {!isSearchMode && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-amber-900 text-xs sm:text-sm mb-5 shadow-xs">
+            <div className="flex items-start sm:items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#D96A00] flex-shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-snug">
+                <strong>Trust &amp; Safety:</strong> Deal directly with verified persons [P] and agencies [A]. Always inspect the room or verify job terms in person before paying any agreed service charge.
+              </span>
+            </div>
+            <Link href="/terms" className="text-[#073B70] font-bold underline whitespace-nowrap text-xs hover:text-[#052A50] self-end sm:self-auto">
+              Safety Tips
+            </Link>
           </div>
-          <Link href="/terms" className="text-[#073B70] font-bold underline whitespace-nowrap text-xs hover:text-[#052A50] self-end sm:self-auto">
-            Safety Tips
-          </Link>
-        </div>
+        )}
 
-        {/* ATTACHED UNIFIED SEARCH & FILTER BAR & AVAILABLE LISTINGS TOP */}
-        <div id="listings-feed" className="scroll-mt-20">
+        {/* ATTACHED UNIFIED SEARCH & FILTER BAR - STICKY AT TOP IN SEARCH MODE */}
+        <div 
+          id="listings-feed" 
+          className={`scroll-mt-4 z-30 transition-all ${
+            isSearchMode 
+              ? 'sticky top-0 bg-[#F2F5F9]/95 backdrop-blur-md pt-2 pb-1 -mx-3 sm:-mx-6 lg:-mx-8 px-3 sm:px-6 lg:px-8' 
+              : ''
+          }`}
+        >
           <FeedFilter
             currentCountry={currentCountry}
             selectedCity={selectedCity}
@@ -320,9 +340,49 @@ export default function HomePage() {
             activeTab={activeTab}
             isSearchActive={isSearchActive}
             onSearchActiveChange={setIsSearchActive}
+            onSearchSubmit={handleSearchSubmit}
             listings={filteredListings}
           />
         </div>
+
+        {/* Search Results Summary Header (Displayed when actively searching) */}
+        {isSearchMode && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-2xl border border-[#DDE3EA] shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs sm:text-sm font-bold text-[#263445] flex items-center gap-1.5">
+                <Search className="w-3.5 h-3.5 text-[#073B70]" />
+                <span>Results for:</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-[#073B70] text-white text-xs font-black shadow-2xs">
+                <span>&ldquo;{searchQuery}&rdquo;</span>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="hover:bg-white/20 p-0.5 rounded-full transition cursor-pointer"
+                  title="Clear search query"
+                  aria-label="Clear search query"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+              <span className="text-xs text-gray-500 font-bold bg-[#F2F5F9] px-2.5 py-0.5 rounded-full">
+                {filteredListings.length} found in {selectedCity === 'All Cities' ? currentCountry : selectedCity}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('');
+                setVerifiedOnly(false);
+              }}
+              className="text-xs font-bold text-[#073B70] hover:text-red-600 transition flex items-center gap-1 cursor-pointer"
+            >
+              <span>Clear Search</span>
+            </button>
+          </div>
+        )}
 
         {/* Feed Header with Result Count & Active Region on Left, Sorting Option on Right */}
         <div className="flex items-center justify-between mb-4 gap-2">

@@ -47,6 +47,7 @@ interface FeedFilterProps {
   activeTab: 'all' | 'room' | 'job' | 'thought';
   isSearchActive?: boolean;
   onSearchActiveChange?: (active: boolean) => void;
+  onSearchSubmit?: (query: string) => void;
   listings?: Listing[];
 }
 
@@ -76,6 +77,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   activeTab,
   isSearchActive: controlledSearchActive,
   onSearchActiveChange,
+  onSearchSubmit,
   listings = [],
 }) => {
   const [internalSearchActive, setInternalSearchActive] = useState(false);
@@ -250,8 +252,12 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchQuery.trim()) {
-                    addRecentSearch(searchQuery);
+                  if (e.key === 'Enter') {
+                    if (searchQuery.trim()) {
+                      addRecentSearch(searchQuery);
+                    }
+                    closeSearch();
+                    onSearchSubmit?.(searchQuery);
                   }
                 }}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
@@ -361,6 +367,8 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                         onClick={() => {
                           onSearchChange(term);
                           addRecentSearch(term);
+                          closeSearch();
+                          onSearchSubmit?.(term);
                         }}
                       >
                         <Clock className="w-3 h-3 text-gray-400 group-hover:text-[#073B70]" />
@@ -404,6 +412,8 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           if (selectedCity === 'All Cities' && area.city) {
                             onCityChange(area.city);
                           }
+                          closeSearch();
+                          onSearchSubmit?.(area.nameEn);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#073B70] border border-blue-200 text-xs font-bold transition active:scale-95 cursor-pointer"
                       >
@@ -431,6 +441,8 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           onClick={() => {
                             onSearchChange(area.nameEn);
                             addRecentSearch(area.nameEn);
+                            closeSearch();
+                            onSearchSubmit?.(area.nameEn);
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 text-[#263445] border border-gray-200 text-xs font-bold transition cursor-pointer"
                         >
@@ -455,12 +467,16 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                             if (tag === '0% Service Charge') {
                               onCommissionFilterChange('0');
                               closeSearch();
+                              onSearchSubmit?.(tag);
                             } else if (tag === 'Verified Only') {
                               onVerifiedOnlyToggle();
                               closeSearch();
+                              onSearchSubmit?.(tag);
                             } else {
                               onSearchChange(tag);
                               addRecentSearch(tag);
+                              closeSearch();
+                              onSearchSubmit?.(tag);
                             }
                           }}
                           className="px-2.5 py-1 rounded-xl bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition cursor-pointer"
@@ -576,8 +592,9 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                     addRecentSearch(searchQuery);
                   }
                   closeSearch();
+                  onSearchSubmit?.(searchQuery);
                 }}
-                className="px-4 py-1.5 rounded-xl bg-[#073B70] text-white font-bold hover:bg-[#052A50] transition shadow-2xs"
+                className="px-4 py-1.5 rounded-xl bg-[#073B70] text-white font-bold hover:bg-[#052A50] transition shadow-2xs cursor-pointer"
               >
                 Apply to Feed
               </button>
@@ -601,6 +618,15 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  if (searchQuery.trim()) {
+                    addRecentSearch(searchQuery);
+                  }
+                  closeSearch();
+                  onSearchSubmit?.(searchQuery);
+                }
+              }}
               onFocus={openSearch}
               onClick={openSearch}
               placeholder="Search tole, area, title (e.g. Baneshwor, कोठा)..."

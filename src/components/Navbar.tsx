@@ -61,6 +61,7 @@ interface NavbarProps {
   onSelectTab: (tab: 'all' | 'room' | 'job' | 'thought') => void;
   hideBottomNav?: boolean;
   isSearchActive?: boolean;
+  isSearchMode?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -70,6 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   hideBottomNav = false,
   isSearchActive = false,
+  isSearchMode = false,
 }) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -132,8 +134,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               // Scrolling down
               setIsNavbarVisible(false);
             } else if (delta < -8) {
-              // Scrolling up
-              setIsNavbarVisible(true);
+              // Scrolling up: in search mode, keep navbar out of way so search bar stays pinned at top-0
+              if (isSearchMode) {
+                setIsNavbarVisible(false);
+              } else {
+                setIsNavbarVisible(true);
+              }
             }
           }
 
