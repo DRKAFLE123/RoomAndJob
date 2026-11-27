@@ -266,11 +266,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           ) : (
             <div className="inline-flex items-center gap-1 bg-[#FFF8F0] border border-[#FF8500]/30 px-2.5 py-1 rounded-xl text-xs font-bold text-[#073B70] shadow-2xs">
               <Coins className="w-3.5 h-3.5 text-[#FF8500]" />
-              <span>{listing.commissionPercent}%</span>
+              <span>{listing.commissionPercent}% Fee</span>
             </div>
           )}
           <span className="text-[10px] text-gray-400 font-medium mt-0.5 pr-0.5">
-            {listing.commissionPercent === 0 ? 'Direct deal (Free)' : 'Direct service fee'}
+            {listing.commissionPercent === 0 ? 'Direct deal (Free)' : 'One-Time service fee'}
           </span>
         </div>
 

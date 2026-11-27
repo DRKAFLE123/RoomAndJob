@@ -45,7 +45,9 @@ import {
   MessageSquare,
   Video,
   Play,
-  ExternalLink
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 
@@ -88,9 +90,53 @@ export default function ListingDetailPage() {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(listing.likesCount);
+  const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [showContact, setShowContact] = useState(false);
   const [isEscrowModalOpen, setIsEscrowModalOpen] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
+
+  // Mobile touch swipe & double-tap to like state for photo gallery
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
+  const lastTapRef = React.useRef<number>(0);
+
+  const triggerHeartBurst = () => {
+    setShowHeartBurst(true);
+    if (!liked) {
+      setLikesCount(prev => prev + 1);
+      setLiked(true);
+    }
+    setTimeout(() => setShowHeartBurst(false), 800);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchEnd = () => {
+    // Check for double-tap
+    const now = Date.now();
+    if (now - lastTapRef.current < 300) {
+      triggerHeartBurst();
+    }
+    lastTapRef.current = now;
+
+    if (!touchStart || !touchEnd) return;
+    const distance = touchStart - touchEnd;
+    if (distance > 45 && activePhotoIndex < listing.images.length - 1) {
+      // Swiped left -> next photo
+      setActivePhotoIndex(prev => prev + 1);
+    }
+    if (distance < -45 && activePhotoIndex > 0) {
+      // Swiped right -> previous photo
+      setActivePhotoIndex(prev => prev - 1);
+    }
+  };
 
   // Public Marketplace Q&A (Comments Modal) State
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
@@ -306,20 +352,70 @@ export default function ListingDetailPage() {
 
             {/* Photo Gallery with watermark badge */}
             <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs">
-              <div className="relative w-full h-80 sm:h-96 bg-[#F2F5F9]">
+              <div 
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onDoubleClick={triggerHeartBurst}
+                className="relative w-full h-80 sm:h-96 bg-[#F2F5F9] select-none group"
+              >
                 <Image
                   src={listing.images[activePhotoIndex] || listing.images[0]}
                   alt={listing.title}
                   fill
                   priority
                   unoptimized={Boolean((listing.images[activePhotoIndex] || listing.images[0])?.startsWith('data:'))}
-                  className="object-cover"
+                  className="object-cover transition-all duration-300"
                 />
+
+                {/* Heart Burst on Double Tap */}
+                {showHeartBurst && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
+                    <Heart className="w-16 h-16 fill-red-500 text-red-500 drop-shadow-xl scale-125 transition-transform" />
+                  </div>
+                )}
 
                 {/* Watermark Logo */}
                 <div className="absolute bottom-4 right-4 bg-black/40 backdrop-blur-md px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
                   Room<span className="text-[#FF8500]">And</span>Job.com Verified
                 </div>
+
+                {/* Photo Counter Pill (Left) */}
+                {listing.images.length > 1 && (
+                  <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white text-xs font-bold pointer-events-none">
+                    {activePhotoIndex + 1} / {listing.images.length}
+                  </div>
+                )}
+
+                {/* Left & Right Chevron Arrows for Photo Navigation */}
+                {listing.images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActivePhotoIndex(prev => Math.max(0, prev - 1));
+                      }}
+                      disabled={activePhotoIndex === 0}
+                      aria-label="Previous photo"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActivePhotoIndex(prev => Math.min(listing.images.length - 1, prev + 1));
+                      }}
+                      disabled={activePhotoIndex === listing.images.length - 1}
+                      aria-label="Next photo"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
 
                 {/* Category Pill */}
                 <div className="absolute top-4 left-4">
@@ -350,8 +446,8 @@ export default function ListingDetailPage() {
                     <button
                       key={idx}
                       onClick={() => setActivePhotoIndex(idx)}
-                      className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 transition flex-shrink-0 ${
-                        activePhotoIndex === idx ? 'border-[#073B70]' : 'border-transparent opacity-70'
+                      className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 transition flex-shrink-0 cursor-pointer ${
+                        activePhotoIndex === idx ? 'border-[#073B70] ring-2 ring-[#073B70]/20' : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
                       <Image src={img} alt="" fill unoptimized={Boolean(img?.startsWith('data:'))} className="object-cover" />
@@ -361,28 +457,19 @@ export default function ListingDetailPage() {
               )}
             </div>
 
-            {/* Compact, Space-Saving Video Walkthrough Bar */}
+            {/* Compact Video Walkthrough Bar */}
             {listing.videoUrl && (() => {
               const vInfo = getVideoPlatformInfo(listing.videoUrl);
               return (
                 <div className="bg-[#FFFFFF] rounded-2xl border border-[#DDE3EA] p-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between gap-3 shadow-2xs">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#073B70] flex items-center justify-center shrink-0">
-                      <Video className="w-4 h-4" />
+                      <Video className="w-4 h-4 text-[#FF8500]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-sm font-black text-[#111827] truncate">
-                          {vInfo.platformName} Video Walkthrough
-                        </span>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#1E9E5A] font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#1E9E5A] animate-pulse" />
-                          Verified
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-gray-500 font-medium truncate sm:hidden">
-                        Real physical room tour
-                      </p>
+                      <span className="text-xs sm:text-sm font-black text-[#111827] truncate block">
+                        Room Tour
+                      </span>
                     </div>
                   </div>
 
@@ -481,16 +568,16 @@ export default function ListingDetailPage() {
 
                 {/* Service Charge Pill (Customer View) */}
                 <div className="text-right">
-                  <span className="text-[11px] text-gray-500 block font-bold uppercase">Service Charge</span>
+                  <span className="text-[11px] text-gray-400 block font-bold uppercase">One-Time Service Fee</span>
                   {listing.commissionPercent === 0 ? (
                     <span className="inline-flex items-center gap-1 text-xs font-black text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
                       <Check className="w-3.5 h-3.5 text-[#1E9E5A]" />
-                      <span>0% (Free Direct Deal)</span>
+                      <span>0% Free</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-sm font-black text-[#073B70] bg-[#FF8500]/10 border border-[#FF8500]/30 px-2.5 py-0.5 rounded-lg">
+                    <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-black text-[#073B70] bg-[#FF8500]/10 border border-[#FF8500]/30 px-2.5 py-1 rounded-lg">
                       <Coins className="w-4 h-4 text-[#FF8500]" />
-                      {listing.commissionPercent}% ({formatPrice(listing.commissionAmount, listing.city)})
+                      <span>{listing.commissionPercent}% Fee ({formatPrice(listing.commissionAmount, listing.city)})</span>
                     </span>
                   )}
                 </div>
