@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Navbar } from '@/components/Navbar';
 import { useAuth } from '@/context/AuthContext';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 import { 
   Home, 
   Briefcase, 
@@ -519,7 +520,7 @@ export default function PosterDashboardPage() {
   };
 
   const handleShare = (listing: PosterListing) => {
-    const url = `${window.location.origin}/listing/${listing.id}`;
+    const url = `${window.location.origin}${getListingDetailUrl(listing)}`;
     if (navigator.share) {
       navigator.share({
         title: listing.title,
@@ -945,7 +946,7 @@ export default function PosterDashboardPage() {
 
                     {/* Live Link */}
                     <Link
-                      href={`/listing/${listing.id}`}
+                      href={getListingDetailUrl(listing)}
                       className="p-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-[#263445] hover:text-[#073B70] bg-white transition"
                       title="View public listing"
                     >

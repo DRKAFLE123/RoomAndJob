@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Listing } from '@/types';
 import { MOCK_LISTINGS } from '@/data/mockListings';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -184,7 +185,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
             className="w-64 sm:w-72 shrink-0 snap-start bg-white rounded-2xl border border-[#DDE3EA] overflow-hidden hover:border-[#073B70]/30 hover:shadow-md transition-all flex flex-col justify-between group"
           >
             {/* Card Thumbnail */}
-            <Link href={`/listing/${item.id}`} className="block relative w-full h-36 bg-[#F2F5F9] overflow-hidden">
+            <Link href={getListingDetailUrl(item)} className="block relative w-full h-36 bg-[#F2F5F9] overflow-hidden">
               <Image
                 src={item.images[0]}
                 alt={item.title}
@@ -238,7 +239,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
             {/* Card Info */}
             <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
               <div>
-                <Link href={`/listing/${item.id}`}>
+                <Link href={getListingDetailUrl(item)}>
                   <h4 className="font-bold text-xs sm:text-sm text-[#263445] group-hover:text-[#073B70] transition-colors line-clamp-2 leading-snug">
                     {item.title}
                   </h4>
@@ -256,7 +257,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
                   {item.createdAt}
                 </span>
                 <Link
-                  href={`/listing/${item.id}`}
+                  href={getListingDetailUrl(item)}
                   className="inline-flex items-center gap-1 font-bold text-xs text-[#073B70] group-hover:text-[#FF8500] transition"
                 >
                   <span>View Details</span>

@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { MOCK_LISTINGS } from '@/data/mockListings';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://roomandjob.com';
@@ -32,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   const listingRoutes: MetadataRoute.Sitemap = MOCK_LISTINGS.map((listing) => ({
-    url: `${baseUrl}/listing/${listing.id}`,
+    url: `${baseUrl}${getListingDetailUrl(listing)}`,
     lastModified: new Date(),
     changeFrequency: 'daily',
     priority: 0.9,

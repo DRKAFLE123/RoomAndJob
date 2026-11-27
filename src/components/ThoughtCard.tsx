@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { formatCompactTime } from '@/components/ListingCard';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 
 interface ThoughtCardProps {
   thought: Listing;
@@ -70,7 +71,7 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
   };
 
   const handleShare = () => {
-    const url = typeof window !== 'undefined' ? `${window.location.origin}/listing/${thought.id}` : '';
+    const url = typeof window !== 'undefined' ? `${window.location.origin}${getListingDetailUrl(thought)}` : '';
     if (navigator.share) {
       navigator.share({
         title: thought.title,

@@ -26,6 +26,7 @@ import {
   Play
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 
 export const formatCompactTime = (timeStr: string): string => {
   if (!timeStr) return '';
@@ -186,7 +187,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   const handleShare = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const url = `${window.location.origin}/listing/${listing.id}`;
+    const url = `${window.location.origin}${getListingDetailUrl(listing)}`;
     if (navigator.share) {
       navigator.share({
         title: listing.title,
@@ -224,7 +225,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <Link 
-                href={`/listing/${listing.id}#more-by-poster`}
+                href={`${getListingDetailUrl(listing)}#more-by-poster`}
                 title={`View all listings by ${listing.posterName}`}
                 className="font-bold text-xs sm:text-sm text-[#263445] hover:text-[#073B70] hover:underline truncate block"
               >
@@ -324,7 +325,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
         )}
 
         <Link 
-          href={`/listing/${listing.id}`} 
+          href={getListingDetailUrl(listing)} 
           onClick={() => {
             if (typeof window !== 'undefined') {
               sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
@@ -419,7 +420,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
         <div>
           {/* Title */}
           <Link 
-            href={`/listing/${listing.id}`}
+            href={getListingDetailUrl(listing)}
             onClick={() => {
               if (typeof window !== 'undefined') {
                 sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());

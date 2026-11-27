@@ -27,6 +27,7 @@ import { CITIES_BY_COUNTRY, STARTER_AREAS } from '@/data/starterAreas';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
 import { getRoomCategoriesForCountry } from '@/data/roomCategories';
 import { Listing } from '@/types';
+import { getListingDetailUrl } from '@/utils/seoUrl';
 
 export { CITIES_BY_COUNTRY };
 
@@ -669,7 +670,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                         {liveMatchingListings.map((item) => (
                           <Link
                             key={item.id}
-                            href={`/listing/${item.id}`}
+                            href={getListingDetailUrl(item)}
                             onClick={() => {
                               if (typeof window !== 'undefined') {
                                 sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());

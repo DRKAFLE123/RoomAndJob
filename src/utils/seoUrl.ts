@@ -218,3 +218,45 @@ export function parseSeoPath(slugs?: string[]): ParsedSeoState {
 
   return result;
 }
+
+/**
+ * Generates an SEO-friendly URL slug for a listing detail page.
+ * Format: /listing/{id}-{slugified-title-area-city}
+ * Example: /listing/1-2bhk-spacious-flat-baneshwor-kathmandu
+ */
+export function getListingDetailUrl(listing: {
+  id: string | number;
+  title?: string;
+  city?: string;
+  area?: string;
+}): string {
+  if (!listing) return '/';
+  const parts = [listing.title, listing.area, listing.city].filter(Boolean).join(' ');
+  const slug = slugify(parts);
+  return slug ? `/listing/${listing.id}-${slug}` : `/listing/${listing.id}`;
+}
+
+/**
+ * Extracts the database listing ID from a composite slug URL.
+ * Handles:
+ *  - "1-2bhk-spacious-flat" -> "1"
+ *  - "clh7xyz123-barista-job" -> "clh7xyz123"
+ *  - "1" -> "1" (backward compatibility)
+ *  - standard UUIDs
+ */
+export function parseListingIdFromSlug(slugOrId: string): string {
+  if (!slugOrId) return '';
+  const decoded = decodeURIComponent(slugOrId);
+  // Match standard UUID if present at start
+  const uuidMatch = decoded.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  if (uuidMatch) {
+    return uuidMatch[0];
+  }
+  // Otherwise split by first hyphen
+  const firstHyphen = decoded.indexOf('-');
+  if (firstHyphen === -1) {
+    return decoded;
+  }
+  return decoded.substring(0, firstHyphen);
+}
+

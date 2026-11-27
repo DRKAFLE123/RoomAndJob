@@ -12,6 +12,7 @@ import { ListingQAModal } from '@/components/ListingQAModal';
 import { MOCK_LISTINGS } from '@/data/mockListings';
 import { useAuth } from '@/context/AuthContext';
 import { Listing, ReviewItem, ListingComment } from '@/types';
+import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -58,7 +59,8 @@ export default function ListingDetailPage() {
   const router = useRouter();
   const { user, openAuthModal } = useAuth();
 
-  const listingId = params?.id as string;
+  const rawId = (params?.id as string) || '';
+  const listingId = useMemo(() => parseListingIdFromSlug(rawId), [rawId]);
 
   // Initial listing state (mock or null)
   const initialListing = useMemo(() => {
@@ -67,6 +69,22 @@ export default function ListingDetailPage() {
 
   const [listing, setListing] = useState<Listing>(initialListing || MOCK_LISTINGS[0]);
   const [isLoadingPost, setIsLoadingPost] = useState(!initialListing);
+
+  // Sync document title and upgrade bare /listing/1 URL to rich SEO slug
+  React.useEffect(() => {
+    if (listing?.title) {
+      const locStr = [listing.area, listing.city].filter(Boolean).join(', ');
+      document.title = `${listing.title}${locStr ? ` - ${locStr}` : ''} | RoomAndJob`;
+      
+      // If user navigated directly to bare id (e.g. /listing/1), quietly upgrade URL bar
+      if (typeof window !== 'undefined' && rawId && rawId === listing.id) {
+        const richUrl = getListingDetailUrl(listing);
+        if (window.location.pathname !== richUrl) {
+          window.history.replaceState(null, '', richUrl);
+        }
+      }
+    }
+  }, [listing, rawId]);
 
   // Fetch dynamic database post if listingId is not in mock
   React.useEffect(() => {
