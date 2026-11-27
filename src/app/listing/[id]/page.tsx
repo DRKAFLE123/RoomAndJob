@@ -573,7 +573,7 @@ export default function ListingDetailPage() {
                     </div>
                     <div className="min-w-0">
                       <span className="text-xs sm:text-sm font-black text-[#111827] truncate block">
-                        Room Tour
+                        {listing.type === 'job' ? 'Workplace Tour' : 'Room Tour'}
                       </span>
                     </div>
                   </div>

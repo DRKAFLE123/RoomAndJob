@@ -241,7 +241,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
 
   return (
     <>
-      <article className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+      <article 
+        id={`listing-${listing.id}`}
+        className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group touch-pan-y scroll-mt-24"
+      >
       
       {/* 1. CARD TOP: Poster Info & Commission Badge */}
       <div className="p-3.5 sm:p-4 pb-3 flex items-start justify-between border-b border-[#F2F5F9] gap-2">
@@ -326,7 +329,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
 
       {/* 2. CARD IMAGE WITH BEAUTIFUL OVERLAYS */}
       <div 
-        className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none"
+        className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none touch-pan-y"
         onTouchStart={handleImageTouchStart}
         onTouchEnd={handleImageTouchEnd}
         onDoubleClick={(e) => {
@@ -356,6 +359,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           onClick={() => {
             if (typeof window !== 'undefined') {
               sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+              sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
             }
           }}
           className="block w-full h-full relative"
@@ -364,9 +368,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
             src={listing.images[0]}
             alt={listing.title}
             fill
+            draggable={false}
             unoptimized={Boolean(listing.images[0]?.startsWith('data:'))}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover group-hover:scale-103 transition-transform duration-300"
+            className="object-cover group-hover:scale-103 transition-transform duration-300 pointer-events-none select-none"
           />
           
           {/* Top-Left Category Badge */}
@@ -449,6 +454,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
             onClick={() => {
               if (typeof window !== 'undefined') {
                 sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
               }
             }}
           >

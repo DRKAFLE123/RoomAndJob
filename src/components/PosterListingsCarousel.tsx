@@ -72,6 +72,29 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
     return `NPR ${price.toLocaleString()}`;
   };
 
+  const isDraggingRef = useRef(false);
+  const startXRef = useRef(0);
+  const scrollLeftRef = useRef(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    isDraggingRef.current = true;
+    startXRef.current = e.pageX - scrollRef.current.offsetLeft;
+    scrollLeftRef.current = scrollRef.current.scrollLeft;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDraggingRef.current || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startXRef.current) * 1.5;
+    scrollRef.current.scrollLeft = scrollLeftRef.current - walk;
+  };
+
+  const handleMouseUpOrLeave = () => {
+    isDraggingRef.current = false;
+  };
+
   return (
     <div className="bg-white rounded-3xl border border-[#DDE3EA] p-4 sm:p-6 shadow-xs space-y-4">
       
@@ -147,7 +170,12 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
       {/* Swipeable Horizontal Track */}
       <div
         ref={scrollRef}
-        className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-mandatory py-1 -mx-4 px-4 sm:mx-0 sm:px-0 overscroll-x-contain"
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUpOrLeave}
+        onMouseLeave={handleMouseUpOrLeave}
+        className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-proximity py-1 -mx-4 px-4 sm:mx-0 sm:px-0 touch-pan-x touch-pan-y select-auto"
+        style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {posterListings.map((item) => (
           <article

@@ -114,19 +114,49 @@ export default function HomePage() {
 
   // Restore scroll position when returning from detail page
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedScroll = sessionStorage.getItem('roomandjob_feed_scroll_pos');
-      if (savedScroll && allListings.length > 0) {
-        const scrollY = parseInt(savedScroll, 10);
-        if (!isNaN(scrollY) && scrollY > 0) {
-          const timer = setTimeout(() => {
-            window.scrollTo({ top: scrollY, behavior: 'instant' });
-            sessionStorage.removeItem('roomandjob_feed_scroll_pos');
-          }, 60);
-          return () => clearTimeout(timer);
+    if (typeof window === 'undefined') return;
+
+    const lastListingId = sessionStorage.getItem('roomandjob_last_listing_id');
+    const savedScroll = sessionStorage.getItem('roomandjob_feed_scroll_pos');
+
+    if (!lastListingId && !savedScroll) return;
+
+    let attempts = 0;
+    const maxAttempts = 6;
+
+    const restoreScroll = () => {
+      attempts++;
+      let restored = false;
+
+      // Priority 1: scroll to the exact listing card that was clicked
+      if (lastListingId) {
+        const targetCard = document.getElementById(`listing-${lastListingId}`);
+        if (targetCard) {
+          targetCard.scrollIntoView({ block: 'center', behavior: 'instant' });
+          restored = true;
         }
       }
-    }
+
+      // Priority 2: fallback to exact saved scrollY pixels
+      if (!restored && savedScroll) {
+        const scrollY = parseInt(savedScroll, 10);
+        if (!isNaN(scrollY) && scrollY > 0) {
+          window.scrollTo({ top: scrollY, behavior: 'instant' });
+          restored = true;
+        }
+      }
+
+      if (restored || attempts >= maxAttempts) {
+        sessionStorage.removeItem('roomandjob_last_listing_id');
+        sessionStorage.removeItem('roomandjob_feed_scroll_pos');
+      } else {
+        setTimeout(restoreScroll, 80);
+      }
+    };
+
+    // Run after DOM has painted listings
+    const timer = setTimeout(restoreScroll, 60);
+    return () => clearTimeout(timer);
   }, [allListings]);
 
   // Handle tab switching & smooth scrolling:
