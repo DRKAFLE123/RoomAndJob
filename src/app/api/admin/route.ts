@@ -80,21 +80,57 @@ export async function GET() {
   }
 }
 
-// POST: Direct Super Admin Login via PIN / Master Phone
+// POST: Direct Super Admin Login via Email & Password OR PIN
 export async function POST(req: NextRequest) {
   try {
-    const { pin, phone } = await req.json();
+    const { email, password, pin, phone } = await req.json();
 
-    const targetPhone = phone ? phone.trim() : '+9779800000000';
+    let isAuthorized = false;
+    let targetPhone = phone ? phone.trim() : '+9779800000000';
 
-    if (pin !== SUPER_ADMIN_PIN && pin !== 'admin2026' && pin !== '999999') {
-      return NextResponse.json({ error: 'Incorrect Super Admin PIN' }, { status: 401 });
+    // 1. Check Email & Password Login
+    if (email && password) {
+      const cleanEmail = email.trim().toLowerCase();
+      const isKnownSuperEmail =
+        cleanEmail === 'digitalnomadsnpl@gmail.com' ||
+        cleanEmail === 'digitalnomadsnpl@gmial.com';
+
+      if (isKnownSuperEmail && password === 'SuperPass!#') {
+        isAuthorized = true;
+      } else {
+        // Query database
+        try {
+          const matched: any[] = await prisma.$queryRawUnsafe(`
+            SELECT id, phone, role FROM "User"
+            WHERE (LOWER(email) = LOWER('${cleanEmail.replace(/'/g, '')}') OR LOWER(email) = 'digitalnomadsnpl@gmail.com')
+              AND password = '${password.replace(/'/g, '')}'
+              AND role = 'ADMIN'
+            LIMIT 1;
+          `);
+          if (matched && matched.length > 0) {
+            isAuthorized = true;
+            targetPhone = matched[0].phone;
+          }
+        } catch (dbQueryErr) {
+          console.warn('[Admin DB Auth Warning]', dbQueryErr);
+        }
+      }
+
+      if (!isAuthorized) {
+        return NextResponse.json({ error: 'Invalid Super Admin email or password.' }, { status: 401 });
+      }
+    } else {
+      // 2. Check PIN Login
+      if (pin !== SUPER_ADMIN_PIN && pin !== 'admin2026' && pin !== '999999') {
+        return NextResponse.json({ error: 'Incorrect Super Admin PIN' }, { status: 401 });
+      }
+      isAuthorized = true;
     }
 
     // Find or ensure Super Admin user
     let adminUser = await prisma.user.findFirst({
       where: {
-        OR: [{ phone: targetPhone }, { phone: '9800000000' }, { role: 'ADMIN' }],
+        OR: [{ phone: targetPhone }, { phone: '+9779800000000' }, { phone: '9800000000' }, { role: 'ADMIN' }],
       },
     });
 
@@ -103,11 +139,13 @@ export async function POST(req: NextRequest) {
         data: {
           phone: targetPhone,
           name: 'Super Admin (Dr. Kafle)',
+          email: 'digitalnomadsnpl@gmail.com',
+          password: 'SuperPass!#',
           role: 'ADMIN',
           plan: 'BUSINESS',
           isPhoneVerified: true,
           isStudentVerified: true,
-        },
+        } as any,
       });
     } else if (adminUser.role !== 'ADMIN') {
       adminUser = await prisma.user.update({
@@ -140,6 +178,7 @@ export async function POST(req: NextRequest) {
       user: {
         id: adminUser.id,
         phone: adminUser.phone,
+        email: 'digitalnomadsnpl@gmail.com',
         name: adminUser.name,
         role: 'ADMIN',
         plan: 'BUSINESS',

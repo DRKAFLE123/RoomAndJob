@@ -28,7 +28,11 @@ import { getListingDetailUrl } from '@/utils/seoUrl';
 
 export default function SuperAdminPage() {
   const { user, logout } = useAuth();
-  const [pin, setPin] = useState('');
+  const [loginMode, setLoginMode] = useState<'EMAIL' | 'PIN'>('EMAIL');
+  const [email, setEmail] = useState('digitalnomadsnpl@gmail.com');
+  const [password, setPassword] = useState('SuperPass!#');
+  const [showPassword, setShowPassword] = useState(false);
+  const [pin, setPin] = useState('9800');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -67,6 +71,30 @@ export default function SuperAdminPage() {
     }
   }, [isAdmin]);
 
+  // Handle direct Email & Password login
+  const handleEmailPasswordLogin = async () => {
+    setIsLoggingIn(true);
+    setAuthError(null);
+    try {
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || 'Failed to authenticate as Admin');
+      } else {
+        window.location.reload();
+      }
+    } catch (err: any) {
+      setAuthError(err.message || 'Network error during login');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
   // Handle direct PIN login
   const handlePinLogin = async (customPin?: string) => {
     setIsLoggingIn(true);
@@ -83,7 +111,6 @@ export default function SuperAdminPage() {
       if (!res.ok) {
         setAuthError(data.error || 'Failed to authenticate as Admin');
       } else {
-        // Reload page to reflect new session cookie
         window.location.reload();
       }
     } catch (err: any) {
@@ -167,39 +194,111 @@ export default function SuperAdminPage() {
             </div>
           )}
 
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1.5">Enter Super Admin PIN</label>
-              <div className="relative">
-                <input
-                  type="password"
-                  placeholder="Enter PIN (Default: 9800)"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handlePinLogin()}
-                  className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
-                />
-                <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-              </div>
-            </div>
-
+          {/* Method Tabs */}
+          <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800">
             <button
               type="button"
-              disabled={isLoggingIn || !pin}
-              onClick={() => handlePinLogin()}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
+              onClick={() => setLoginMode('EMAIL')}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${
+                loginMode === 'EMAIL' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
             >
-              {isLoggingIn ? 'Verifying Super Admin...' : 'Authenticate & Enter'}
+              Email &amp; Password
             </button>
+            <button
+              type="button"
+              onClick={() => setLoginMode('PIN')}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${
+                loginMode === 'PIN' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Super PIN
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {loginMode === 'EMAIL' ? (
+              <>
+                <div>
+                  <label className="text-xs font-bold text-slate-300 block mb-1.5">Super Admin Email</label>
+                  <input
+                    type="email"
+                    placeholder="digitalnomadsnpl@gmail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="text-xs font-bold text-slate-300">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="text-[10px] text-amber-400 hover:underline"
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="SuperPass!#"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleEmailPasswordLogin()}
+                      className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
+                    />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isLoggingIn || !email || !password}
+                  onClick={() => handleEmailPasswordLogin()}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
+                >
+                  {isLoggingIn ? 'Authenticating Super Admin...' : 'Sign In as Super Admin'}
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="text-xs font-bold text-slate-300 block mb-1.5">Enter Super Admin PIN</label>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      placeholder="Enter PIN (Default: 9800)"
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handlePinLogin()}
+                      className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-400 transition pl-10"
+                    />
+                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isLoggingIn || !pin}
+                  onClick={() => handlePinLogin()}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
+                >
+                  {isLoggingIn ? 'Verifying Super Admin...' : 'Authenticate & Enter'}
+                </button>
+              </>
+            )}
 
             {/* Quick Master Login for Dr. Kafle in Localhost */}
             <div className="pt-3 border-t border-slate-800 text-center">
               <button
                 type="button"
-                onClick={() => handlePinLogin('9800')}
+                onClick={() => handleEmailPasswordLogin()}
                 className="text-xs text-amber-400 hover:text-amber-300 font-bold underline transition"
               >
-                ⚡ 1-Click Instant Super Admin Login (Dr. Kafle)
+                ⚡ 1-Click Instant Login (digitalnomadsnpl@gmail.com)
               </button>
             </div>
           </div>
@@ -378,16 +477,24 @@ export default function SuperAdminPage() {
                   <span className="font-mono text-white select-all">http://localhost:3000/super-admin</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
-                  <span className="text-slate-400">Master Admin Phone:</span>
-                  <span className="font-mono text-amber-300 font-bold select-all">+9779800000000 / 9800000000</span>
+                  <span className="text-slate-400">Super Admin Email:</span>
+                  <span className="font-mono text-amber-300 font-bold select-all">digitalnomadsnpl@gmail.com</span>
+                </div>
+                <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
+                  <span className="text-slate-400">Password:</span>
+                  <span className="font-mono text-emerald-400 font-bold select-all">SuperPass!#</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
                   <span className="text-slate-400">Super Admin PIN:</span>
-                  <span className="font-mono text-emerald-400 font-bold select-all">9800</span>
+                  <span className="font-mono text-cyan-400 font-bold select-all">9800</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
-                  <span className="text-slate-400">Master Bypass OTP:</span>
-                  <span className="font-mono text-cyan-400 font-bold select-all">999999 (or any 6 digits)</span>
+                  <span className="text-slate-400">Master Admin Phone:</span>
+                  <span className="font-mono text-slate-300 font-bold select-all">+9779800000000 / 9800000000</span>
+                </div>
+                <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
+                  <span className="text-slate-400">Personal Phone (Dr. Kafle):</span>
+                  <span className="font-mono text-slate-300 font-bold select-all">+9779865575108</span>
                 </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-slate-400">Database Role:</span>

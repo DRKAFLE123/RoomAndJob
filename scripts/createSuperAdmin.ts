@@ -3,39 +3,29 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  const adminPhones = ['+9779800000000', '9800000000'];
+  const existing: any[] = await prisma.$queryRawUnsafe(`
+    SELECT id, phone, email, name, role, plan FROM "User"
+    WHERE email = 'digitalnomadsnpl@gmail.com';
+  `);
+  console.log('Existing user with digitalnomadsnpl@gmail.com:', existing);
 
-  for (const phone of adminPhones) {
-    const admin = await prisma.user.upsert({
-      where: { phone },
-      update: {
-        name: 'Super Admin (Dr. Kafle)',
-        role: 'ADMIN',
-        plan: 'BUSINESS',
-        isPhoneVerified: true,
-        isStudentVerified: true,
-        rating: 5.0,
-        dealsCompleted: 100,
-      },
-      create: {
-        phone,
-        name: 'Super Admin (Dr. Kafle)',
-        role: 'ADMIN',
-        plan: 'BUSINESS',
-        isPhoneVerified: true,
-        isStudentVerified: true,
-        rating: 5.0,
-        dealsCompleted: 100,
-      },
-    });
+  // Update this user to ADMIN with password SuperPass!#
+  await prisma.$executeRawUnsafe(`
+    UPDATE "User"
+    SET password = 'SuperPass!#',
+        role = 'ADMIN',
+        plan = 'BUSINESS',
+        name = 'Super Admin (Dr. Kafle)',
+        "isPhoneVerified" = true,
+        "isStudentVerified" = true
+    WHERE email = 'digitalnomadsnpl@gmail.com';
+  `);
 
-    console.log(`✅ Super Admin configured for ${phone}:`, {
-      id: admin.id,
-      name: admin.name,
-      role: admin.role,
-      plan: admin.plan,
-    });
-  }
+  const updated: any[] = await prisma.$queryRawUnsafe(`
+    SELECT id, phone, email, password, role, plan, name FROM "User"
+    WHERE email = 'digitalnomadsnpl@gmail.com';
+  `);
+  console.log('✅ Updated Super Admin user:', updated);
 }
 
 main()
