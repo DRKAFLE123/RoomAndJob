@@ -137,25 +137,6 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
         secondaryCta: 'Share a Thought',
         onSecondaryClick: onPostClick,
       },
-      // 4. POST ROOM, JOB OR THOUGHTS (POST & EARN)
-      {
-        id: 'story-post',
-        type: 'platform' as const,
-        category: 'post' as const,
-        badge: 'Free 60-Second Setup',
-        badgeColor: 'bg-white/20 text-white border-white/30',
-        title: 'Post Room, Job or Thoughts',
-        subtitle: `Got a vacant room, flat, urgent job opening, or looking for something? Post free in 60 seconds and reach thousands of verified seekers.`,
-        gradient: 'from-[#C2410C] via-[#EA580C] to-[#F97316]',
-        glowColor: 'bg-orange-300/20',
-        icon: PlusCircle,
-        iconBg: 'bg-white/25 text-white',
-        bullets: ['Reach Verified Seekers', 'Direct WhatsApp Leads', '100% Free Listing'],
-        primaryCta: 'Post & Earn',
-        onPrimaryClick: onPostClick,
-        secondaryCta: undefined,
-        onSecondaryClick: undefined,
-      },
     ];
 
     // Append dynamic country sponsor partner ads (Card 5 & 6)
