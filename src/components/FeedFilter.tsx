@@ -12,7 +12,6 @@ import {
   Check, 
   ChevronDown,
   Coins,
-  ArrowLeft,
   X,
   Store,
   Home,
@@ -328,23 +327,6 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
         }`}>
           <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3">
             
-            {/* Back button to cleanly exit search mode or close drawer */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isSearchMode && onBackToDefaultFeed) {
-                  onBackToDefaultFeed();
-                } else {
-                  closeSearch();
-                }
-              }}
-              className="p-2 -ml-1 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] transition shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
-              title="Back to default feed"
-              aria-label="Back to default feed"
-            >
-              <ArrowLeft className="w-5 h-5 text-[#073B70]" />
-            </button>
-
             {/* Top-Docked Search Input Form */}
             <form
               onSubmit={(e) => {
@@ -360,32 +342,22 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <input
                 ref={activeInputRef}
-                type="text"
+                type="search"
                 inputMode="search"
                 enterKeyHint="search"
                 value={searchQuery}
                 onFocus={() => {
                   if (!isSearchActive) openSearch();
                 }}
-                onChange={(e) => onSearchChange(e.target.value)}
+                onChange={(e) => {
+                  onSearchChange(e.target.value);
+                  if (!e.target.value && isSearchMode && onBackToDefaultFeed) {
+                    onBackToDefaultFeed();
+                  }
+                }}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
-                className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+                className="w-full pl-10 pr-3 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSearchChange('');
-                    if (isSearchMode && onBackToDefaultFeed) {
-                      onBackToDefaultFeed();
-                    }
-                  }}
-                  className="absolute right-3 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition cursor-pointer"
-                  title="Clear search text"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
             </form>
 
             {/* City selector attached in pinned bar */}
