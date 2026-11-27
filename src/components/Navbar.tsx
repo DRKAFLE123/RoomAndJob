@@ -1,0 +1,956 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
+import { Logo } from './Logo';
+import { useAuth } from '@/context/AuthContext';
+import { 
+  ChevronDown, 
+  Check, 
+  LogOut, 
+  Coins, 
+  GraduationCap,
+  Home,
+  Building2,
+  Briefcase,
+  LayoutDashboard,
+  PlusCircle,
+  Globe,
+  ListChecks,
+  Bookmark,
+  Clock,
+  ShieldCheck,
+  HelpCircle,
+  Settings,
+  Camera,
+  User,
+  Lock,
+  X,
+  CheckCircle2,
+  Crown,
+  Zap,
+  MessageSquare
+} from 'lucide-react';
+import { UpgradePackageModal } from './UpgradePackageModal';
+import { PostTypeModal } from './PostTypeModal';
+import { PackageTier } from '@/types';
+
+export interface CountryOption {
+  code: string;
+  name: string;
+  flag: string;
+  flagUrl: string;
+  currency: string;
+  currencySymbol: string;
+}
+
+export const COUNTRIES: CountryOption[] = [
+  { code: 'NP', name: 'Nepal', flag: '🇳🇵', flagUrl: 'https://flagcdn.com/w40/np.png', currency: 'NPR', currencySymbol: 'Rs' },
+  { code: 'KR', name: 'South Korea', flag: '🇰🇷', flagUrl: 'https://flagcdn.com/w40/kr.png', currency: 'KRW', currencySymbol: '₩' },
+  { code: 'JP', name: 'Japan', flag: '🇯🇵', flagUrl: 'https://flagcdn.com/w40/jp.png', currency: 'JPY', currencySymbol: '¥' },
+];
+
+interface NavbarProps {
+  currentCountry: string;
+  onSelectCountry: (countryName: string) => void;
+  activeTab: 'all' | 'room' | 'job' | 'thought';
+  onSelectTab: (tab: 'all' | 'room' | 'job' | 'thought') => void;
+  hideBottomNav?: boolean;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({
+  currentCountry,
+  onSelectCountry,
+  activeTab,
+  onSelectTab,
+  hideBottomNav = false,
+}) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, openAuthModal, logout, updateUser } = useAuth();
+  
+  const [isCountryOpen, setIsCountryOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
+  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [upgradeInitialPackage, setUpgradeInitialPackage] = useState<PackageTier | undefined>(undefined);
+  const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
+  const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState(false);
+
+  // Profile Settings Form State
+  const [editName, setEditName] = useState(user?.name || '');
+  const [editAvatarUrl, setEditAvatarUrl] = useState(user?.avatarUrl || '');
+  const [profileSuccessMsg, setProfileSuccessMsg] = useState<string | null>(null);
+
+  // Sync state if user loads later
+  React.useEffect(() => {
+    if (user?.name && !editName) setEditName(user.name);
+    if (user?.avatarUrl && !editAvatarUrl) setEditAvatarUrl(user.avatarUrl);
+  }, [user]);
+
+  const selectedCountryObj = COUNTRIES.find((c) => c.name === currentCountry) || COUNTRIES[0];
+
+  const handlePostClick = () => {
+    if (!user) {
+      openAuthModal('/post');
+    } else {
+      setIsPostTypeModalOpen(true);
+    }
+  };
+
+  return (
+    <>
+      {/* TOP DESKTOP & MOBILE HEADER */}
+      <header className="sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#DDE3EA] shadow-xs">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
+            
+            {/* 1. LEFT: Brand Logo */}
+            <Link 
+              href="/" 
+              onClick={() => {
+                if (pathname === '/') {
+                  onSelectTab('all');
+                }
+              }}
+              className="flex-shrink-0"
+            >
+              <div className="hidden sm:block">
+                <Logo size="md" />
+              </div>
+              <div className="sm:hidden">
+                <Logo size="sm" />
+              </div>
+            </Link>
+
+            {/* 2. CENTER: Switch Bar Navigation (Desktop only, perfectly centered) */}
+            <div className="hidden md:flex flex-1 justify-center">
+              <div className="flex items-center p-1 bg-[#F2F5F9] rounded-xl border border-[#DDE3EA]">
+                <button
+                  onClick={() => onSelectTab('all')}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                    activeTab === 'all'
+                      ? 'bg-[#073B70] text-white shadow-xs'
+                      : 'text-[#263445] hover:text-[#073B70]'
+                  }`}
+                >
+                  All Listings
+                </button>
+                <button
+                  onClick={() => onSelectTab('room')}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                    activeTab === 'room'
+                      ? 'bg-[#073B70] text-white shadow-xs'
+                      : 'text-[#263445] hover:text-[#073B70]'
+                  }`}
+                >
+                  Rooms &amp; Flats
+                </button>
+                <button
+                  onClick={() => onSelectTab('job')}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                    activeTab === 'job'
+                      ? 'bg-[#073B70] text-white shadow-xs'
+                      : 'text-[#263445] hover:text-[#073B70]'
+                  }`}
+                >
+                  Jobs
+                </button>
+                <button
+                  onClick={() => onSelectTab('thought')}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer ${
+                    activeTab === 'thought'
+                      ? 'bg-[#073B70] text-white shadow-xs'
+                      : 'text-[#263445] hover:text-[#073B70]'
+                  }`}
+                >
+                  <span>💬 Thoughts</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3. RIGHT: Utility Cluster (Country Selector + Post CTA + Profile Menu) */}
+            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              
+              {/* Compact Country Selector (Real Flag + Code only, Full names in dropdown) */}
+              <div className="relative">
+                <button
+                  onClick={() => setIsCountryOpen(!isCountryOpen)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] text-xs font-bold transition shadow-2xs cursor-pointer"
+                  title={`Selected Country: ${selectedCountryObj.name} (${selectedCountryObj.code})`}
+                >
+                  <img 
+                    src={selectedCountryObj.flagUrl} 
+                    alt={selectedCountryObj.flag} 
+                    className="w-4 h-3 object-contain rounded-xs shadow-2xs shrink-0"
+                    onError={(e) => {
+                      // Fallback if image blocked
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                  <span className="text-sm leading-none sm:hidden">{selectedCountryObj.flag}</span>
+                  <span className="font-black text-xs text-[#073B70] tracking-wide">{selectedCountryObj.code}</span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
+                </button>
+
+                {isCountryOpen && (
+                  <>
+                    <div 
+                      className="fixed inset-0 z-10" 
+                      onClick={() => setIsCountryOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
+                      <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1 border-b border-gray-100 pb-2 mb-1">
+                        <Globe className="w-3 h-3 text-[#073B70]" />
+                        <span>Select Country / Region</span>
+                      </div>
+                      {COUNTRIES.map((country) => (
+                        <button
+                          key={country.code}
+                          onClick={() => {
+                            onSelectCountry(country.name);
+                            setIsCountryOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 text-left flex items-center justify-between text-xs hover:bg-[#F2F5F9] text-[#263445] transition cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img 
+                              src={country.flagUrl} 
+                              alt={country.flag} 
+                              className="w-5 h-3.5 object-contain rounded-xs shadow-2xs shrink-0" 
+                            />
+                            <div className="min-w-0">
+                              <span className="font-extrabold text-xs text-[#263445] block truncate">
+                                {country.name}
+                              </span>
+                              <span className="text-[10px] text-gray-400 block font-mono">
+                                {country.code} • {country.currency} ({country.currencySymbol})
+                              </span>
+                            </div>
+                          </div>
+                          {currentCountry === country.name && (
+                            <Check className="w-4 h-4 text-[#1E9E5A] shrink-0 ml-2" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Desktop Post CTA */}
+              <button 
+                onClick={handlePostClick}
+                className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white font-black text-xs sm:text-sm shadow-sm transition transform active:scale-95 cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 text-white" />
+                <span>Post &amp; Earn</span>
+              </button>
+
+              {/* User Profile / Dashboard Menu */}
+              {user ? (
+                <div className="relative">
+                  <button
+                    onClick={() => setIsProfileOpen(!isProfileOpen)}
+                    className="flex items-center gap-1.5 p-1 rounded-full hover:bg-[#F2F5F9] border border-transparent hover:border-[#DDE3EA] transition"
+                  >
+                    {user.avatarUrl ? (
+                      <img 
+                        src={user.avatarUrl} 
+                        alt={user.name || 'User'} 
+                        className="w-8 h-8 rounded-full object-cover border border-[#073B70]/20"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-[#073B70] text-white flex items-center justify-center font-bold text-xs">
+                        {user.name ? user.name.charAt(0) : 'U'}
+                      </div>
+                    )}
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-500 hidden sm:block" />
+                  </button>
+
+                  {isProfileOpen && (
+                    <>
+                      <div 
+                        className="fixed inset-0 z-10" 
+                        onClick={() => setIsProfileOpen(false)}
+                      />
+                      <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-20px)] bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-20 space-y-2 animate-in fade-in zoom-in-95">
+                        
+                        {/* Profile Header Card */}
+                        <div className="px-3 py-2.5 bg-[#F2F5F9] rounded-xl border border-[#DDE3EA]/70">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {user.avatarUrl ? (
+                                <img 
+                                  src={user.avatarUrl} 
+                                  alt={user.name || 'User'} 
+                                  className="w-9 h-9 rounded-full object-cover border border-[#073B70]/20 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-[#073B70] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                  {user.name ? user.name.charAt(0) : 'U'}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-extrabold text-xs text-[#263445] truncate block">
+                                    {user.name || 'User Account'}
+                                  </span>
+                                  {/* P or A Badge */}
+                                  <span 
+                                    title={user.role === 'AGENCY' ? 'Agency Account (A)' : 'Person / Individual Account (P)'}
+                                    className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-black shrink-0 ${
+                                      user.role === 'AGENCY' 
+                                        ? 'bg-blue-100 text-[#073B70] border border-blue-200' 
+                                        : 'bg-gray-200 text-gray-700 border border-gray-300'
+                                    }`}
+                                  >
+                                    {user.role === 'AGENCY' ? 'A' : 'P'}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-gray-500 block truncate font-mono">
+                                  {user.phone}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Verification Pill */}
+                            <div>
+                              {(user.plan === 'BUSINESS' || user.isBadgeVerified) ? (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#073B70] bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-full shrink-0">
+                                  <ShieldCheck className="w-3 h-3 text-[#1E9E5A]" />
+                                  <span>Verified</span>
+                                </span>
+                              ) : (
+                                <button 
+                                  onClick={() => {
+                                    setIsProfileOpen(false);
+                                    setIsUpgradeModalOpen(true);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#FF8500] bg-[#FFF8F0] border border-[#FF8500]/30 px-1.5 py-0.5 rounded-full shrink-0 hover:bg-[#FF8500]/10 transition"
+                                >
+                                  <span>Upgrade</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Dropdown Items (Top to Bottom) */}
+                        <div className="space-y-0.5 pt-1 text-xs">
+                          
+                          {/* 1. Dashboard (Overview) */}
+                          <Link
+                            href="/dashboard"
+                            onClick={() => setIsProfileOpen(false)}
+                            className={`w-full flex items-center justify-between px-3 py-2 font-bold rounded-xl transition ${
+                              pathname === '/dashboard'
+                                ? 'bg-[#073B70]/10 text-[#073B70]'
+                                : 'text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <LayoutDashboard className="w-4 h-4 text-[#073B70]" />
+                              <span>Dashboard</span>
+                            </span>
+                            <span className="text-[10px] bg-slate-100 text-gray-500 px-1.5 py-0.5 rounded-md font-semibold">
+                              Overview
+                            </span>
+                          </Link>
+
+                          {/* 2. My Listings */}
+                          <Link
+                            href="/dashboard#my-listings"
+                            onClick={() => setIsProfileOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition"
+                          >
+                            <span className="flex items-center gap-2">
+                              <ListChecks className="w-4 h-4 text-[#073B70]" />
+                              <span>My Listings</span>
+                            </span>
+                            <span className="text-[10px] bg-blue-50 text-[#073B70] px-1.5 py-0.5 rounded-md font-semibold">Active</span>
+                          </Link>
+
+                          {/* 2. Saved */}
+                          <Link
+                            href="/dashboard#saved"
+                            onClick={() => setIsProfileOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Bookmark className="w-4 h-4 text-[#FF8500]" />
+                              <span>Saved</span>
+                            </span>
+                            <span className="text-[10px] text-gray-400 font-medium">Bookmarks</span>
+                          </Link>
+
+                          {/* 3. Earnings */}
+                          <Link
+                            href="/wallet"
+                            onClick={() => setIsProfileOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Coins className="w-4 h-4 text-[#FF8500]" />
+                              <span>Earnings</span>
+                            </span>
+                            <span className="text-xs font-black text-[#FF8500]">
+                              NPR {user.wallet?.balance ? user.wallet.balance.toLocaleString() : '5,800'}
+                            </span>
+                          </Link>
+
+                          {/* 4. Payments & Holds */}
+                          <Link
+                            href="/dashboard#holds"
+                            onClick={() => setIsProfileOpen(false)}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Clock className="w-4 h-4 text-blue-600" />
+                              <span>Payments &amp; Holds</span>
+                            </span>
+                            <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-md">
+                              48–72h Window
+                            </span>
+                          </Link>
+
+                          {/* 5. Upgrade Packages */}
+                          <button
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              setIsUpgradeModalOpen(true);
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition text-left cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Crown className="w-4 h-4 text-[#FF8500]" />
+                              <span>Upgrade Packages</span>
+                            </span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                              user.plan === 'BUSINESS'
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                : user.plan === 'PRO'
+                                ? 'bg-blue-100 text-[#073B70]'
+                                : 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200'
+                            }`}>
+                              {user.plan === 'BUSINESS' ? 'Premium VIP' : user.plan === 'PRO' ? 'Pro' : '3 Plans'}
+                            </span>
+                          </button>
+
+                          {/* 6. Verification */}
+                          <button
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              setIsVerifyModalOpen(true);
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition text-left"
+                          >
+                            <span className="flex items-center gap-2">
+                              <ShieldCheck className={`w-4 h-4 ${user.plan === 'BUSINESS' || user.isBadgeVerified ? 'text-[#1E9E5A]' : 'text-gray-400'}`} />
+                              <span>Verification</span>
+                            </span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                              user.plan === 'BUSINESS' || user.isBadgeVerified
+                                ? 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200'
+                                : 'bg-amber-50 text-[#FF8500] border border-[#FF8500]/30'
+                            }`}>
+                              {user.plan === 'BUSINESS' || user.isBadgeVerified ? '✓ Verified' : 'Rs. 999/yr or Premium'}
+                            </span>
+                          </button>
+
+                          {/* 6. Profile Settings */}
+                          <button
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              setIsSettingsOpen(true);
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition text-left"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Settings className="w-4 h-4 text-gray-500" />
+                              <span>Profile Settings</span>
+                            </span>
+                            <span className="text-[10px] text-gray-400 font-medium">Photo &amp; Name</span>
+                          </button>
+
+                          {/* 7. Help */}
+                          <button
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              setIsHelpModalOpen(true);
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition text-left"
+                          >
+                            <span className="flex items-center gap-2">
+                              <HelpCircle className="w-4 h-4 text-gray-500" />
+                              <span>Help</span>
+                            </span>
+                            <span className="text-[10px] text-gray-400 font-medium">Support &amp; FAQ</span>
+                          </button>
+
+                          {/* 8. Log out */}
+                          <button
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              logout();
+                            }}
+                            className="w-full text-left px-3 py-2 font-bold text-red-600 hover:bg-red-50 rounded-xl transition flex items-center gap-2 border-t border-[#F2F5F9] mt-1 pt-2"
+                          >
+                            <LogOut className="w-4 h-4 text-red-500" />
+                            <span>Log out</span>
+                          </button>
+
+                        </div>
+
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={() => openAuthModal()}
+                  className="px-3 py-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-xs font-bold text-[#073B70] hover:bg-[#F2F5F9] transition"
+                >
+                  Log In
+                </button>
+              )}
+
+            </div>
+
+          </div>
+        </div>
+      </header>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      {!hideBottomNav && !pathname?.startsWith('/listing/') && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-2 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg">
+          <div className="flex items-center justify-around max-w-md mx-auto">
+            
+            {/* 1. Home */}
+            <button
+              onClick={() => {
+                if (pathname !== '/') router.push('/');
+                onSelectTab('all');
+              }}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
+                pathname === '/' && activeTab === 'all'
+                  ? 'text-[#073B70]'
+                  : 'text-gray-500 hover:text-[#073B70]'
+              }`}
+            >
+              <Home className="w-5 h-5 text-[#073B70]" />
+              <span>Home</span>
+            </button>
+
+            {/* 2. Room */}
+            <button
+              onClick={() => {
+                if (pathname !== '/') router.push('/');
+                onSelectTab('room');
+              }}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
+                pathname === '/' && activeTab === 'room'
+                  ? 'text-[#073B70]'
+                  : 'text-gray-500 hover:text-[#073B70]'
+              }`}
+            >
+              <Building2 className="w-5 h-5 text-[#073B70]" />
+              <span>Room</span>
+            </button>
+
+            {/* 3. Elevated Post & Earn Circle (Center) */}
+            <button
+              onClick={handlePostClick}
+              className="flex flex-col items-center -mt-5 group"
+            >
+              <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#FF5500] group-active:scale-90 text-white flex items-center justify-center shadow-md border-3 border-white transition transform">
+                <PlusCircle className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-[10px] font-black text-[#FF7A00] mt-0.5">Post</span>
+            </button>
+
+            {/* 4. Jobs */}
+            <button
+              onClick={() => {
+                if (pathname !== '/') router.push('/');
+                onSelectTab('job');
+              }}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
+                pathname === '/' && activeTab === 'job'
+                  ? 'text-[#073B70]'
+                  : 'text-gray-500 hover:text-[#073B70]'
+              }`}
+            >
+              <Briefcase className="w-5 h-5 text-[#073B70]" />
+              <span>Jobs</span>
+            </button>
+
+            {/* 5. Community Thoughts */}
+            <button
+              onClick={() => {
+                if (pathname !== '/') router.push('/');
+                onSelectTab('thought');
+              }}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold cursor-pointer transition ${
+                pathname === '/' && activeTab === 'thought'
+                  ? 'text-[#1E9E5A]'
+                  : 'text-gray-500 hover:text-[#1E9E5A]'
+              }`}
+            >
+              <MessageSquare className="w-5 h-5 text-[#1E9E5A]" />
+              <span>Thoughts</span>
+            </button>
+
+          </div>
+        </nav>
+      )}
+
+      {/* =========================================================================
+          PROFILE SETTINGS MODAL (Change Name, Profile Picture, 1-Mobile Locked)
+         ========================================================================= */}
+      {isSettingsOpen && user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-[#DDE3EA] space-y-4 sm:space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto my-auto">
+            <div className="flex items-center justify-between border-b border-[#F2F5F9] pb-3">
+              <div className="flex items-center gap-2">
+                <Settings className="w-5 h-5 text-[#073B70]" />
+                <h3 className="font-black text-base text-[#263445]">Profile Settings</h3>
+              </div>
+              <button 
+                onClick={() => setIsSettingsOpen(false)}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {profileSuccessMsg && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#1E9E5A] rounded-xl flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{profileSuccessMsg}</span>
+              </div>
+            )}
+
+            {/* Profile Picture Change Section */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-gray-700 block">Profile Picture</label>
+              <div className="flex items-center gap-4">
+                <div className="relative w-16 h-16 rounded-2xl bg-[#073B70] text-white flex items-center justify-center font-black text-xl overflow-hidden border-2 border-[#DDE3EA] shrink-0">
+                  {editAvatarUrl ? (
+                    <img src={editAvatarUrl} alt={editName || 'User'} className="w-full h-full object-cover" />
+                  ) : (
+                    editName ? editName.charAt(0) : user.phone.slice(-2)
+                  )}
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <input
+                    type="url"
+                    value={editAvatarUrl}
+                    onChange={(e) => setEditAvatarUrl(e.target.value)}
+                    placeholder="Enter image URL (https://...)"
+                    className="w-full text-xs px-3 py-2 rounded-xl border border-[#DDE3EA] focus:outline-none focus:border-[#073B70]"
+                  />
+                  <div className="flex gap-1.5">
+                    {/* Quick Avatar Presets */}
+                    <button
+                      type="button"
+                      onClick={() => setEditAvatarUrl('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80')}
+                      className="text-[10px] px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-md font-semibold text-gray-600 transition"
+                    >
+                      Preset 1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditAvatarUrl('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80')}
+                      className="text-[10px] px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-md font-semibold text-gray-600 transition"
+                    >
+                      Preset 2
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditAvatarUrl('')}
+                      className="text-[10px] px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-md font-semibold text-gray-600 transition"
+                    >
+                      Initials
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Display Name Input */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-gray-700 block">Full Name / Display Name</label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Enter your full name or company name"
+                className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-[#DDE3EA] focus:outline-none focus:border-[#073B70] font-semibold text-[#263445]"
+              />
+            </div>
+
+            {/* 1 Mobile Number = 1 Account (Permanently Locked) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-gray-700">Mobile Number (Verified)</label>
+                <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <Check className="w-3 h-3" /> OTP Verified
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  disabled
+                  value={user.phone}
+                  className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-gray-100 border border-gray-200 font-mono text-gray-600 cursor-not-allowed pl-9"
+                />
+                <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+              </div>
+              <p className="text-[10px] text-gray-400 leading-normal">
+                🔒 <strong>1 Mobile Number = 1 Account Policy:</strong> Your mobile number is permanently bound to this account to prevent fake multiple profiles and spam brokers. Mobile numbers cannot be changed directly.
+              </p>
+            </div>
+
+            {/* Account Type info */}
+            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-100 flex items-center justify-between text-xs">
+              <span className="text-gray-600">Poster Account Type:</span>
+              <span className="font-extrabold text-[#073B70] flex items-center gap-1">
+                {user.role === 'AGENCY' ? 'Agency / Broker [A]' : 'Person / Owner [P]'}
+              </span>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#F2F5F9]">
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  updateUser({ name: editName, avatarUrl: editAvatarUrl });
+                  setProfileSuccessMsg('Profile updated successfully!');
+                  setTimeout(() => {
+                    setProfileSuccessMsg(null);
+                    setIsSettingsOpen(false);
+                  }, 1200);
+                }}
+                className="px-5 py-2 text-xs font-black text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shadow-xs transition active:scale-95"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          VERIFICATION MODAL
+         ========================================================================= */}
+      {isVerifyModalOpen && user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#DDE3EA] space-y-4 sm:space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto my-auto">
+            <div className="flex items-center justify-between border-b border-[#F2F5F9] pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#1E9E5A]" />
+                <h3 className="font-black text-base text-[#263445]">Identity &amp; Verified Badge</h3>
+              </div>
+              <button 
+                onClick={() => setIsVerifyModalOpen(false)}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* Step 1: Phone */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#1E9E5A] block">1. Phone Verification</span>
+                  <span className="text-[11px] text-gray-600 font-mono">{user.phone}</span>
+                </div>
+                <span className="text-xs font-black text-[#1E9E5A] flex items-center gap-1">
+                  <Check className="w-4 h-4" /> Active
+                </span>
+              </div>
+
+              {/* Step 2: Official Verified Badge */}
+              <div className="p-4 rounded-2xl border space-y-3 bg-[#F8FAFC] border-[#DDE3EA]">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className={`w-5 h-5 ${user.plan === 'BUSINESS' || user.isBadgeVerified ? 'text-[#1E9E5A]' : 'text-gray-400'}`} />
+                    <span className="text-xs font-black text-[#263445]">2. Official Verified Shield Badge (✓)</span>
+                  </div>
+                  {user.plan === 'BUSINESS' || user.isBadgeVerified ? (
+                    <span className="text-[10px] font-black text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Active
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                      Not Active
+                    </span>
+                  )}
+                </div>
+
+                {user.plan === 'BUSINESS' || user.isBadgeVerified ? (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+                    🎉 Your account is officially verified! The <strong>Verified Shield Badge (✓)</strong> appears next to your name and on all your room, job, and thought listings.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      The official Verified Shield badge builds instant credibility with room seekers and applicants. <strong>Two ways to get verified:</strong>
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      {/* Way 1: Premium Plan */}
+                      <div className="p-3 rounded-2xl bg-gradient-to-b from-amber-50 to-white border border-[#FF8500]/40 flex flex-col justify-between space-y-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase text-[#FF8500] tracking-wider">Way 1: Premium</span>
+                            <Crown className="w-3.5 h-3.5 text-[#FF8500]" />
+                          </div>
+                          <span className="text-xs font-black text-[#073B70] block">VIP Agency / Premium</span>
+                          <span className="text-xs font-bold text-gray-700">NPR 2,499 / mo</span>
+                          <p className="text-[11px] text-gray-500 leading-snug">
+                            Includes Verified Badge, 100 active listing slots &amp; #1 feed ranking boost.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsVerifyModalOpen(false);
+                            setUpgradeInitialPackage('BUSINESS');
+                            setIsUpgradeModalOpen(true);
+                          }}
+                          className="w-full py-2 bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-xs font-black rounded-xl transition shadow-xs text-center cursor-pointer mt-1"
+                        >
+                          Activate Premium (Way 1)
+                        </button>
+                      </div>
+
+                      {/* Way 2: Rs. 999 Yearly */}
+                      <div className="p-3 rounded-2xl bg-gradient-to-b from-emerald-50 to-white border border-emerald-300 flex flex-col justify-between space-y-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase text-[#1E9E5A] tracking-wider">Way 2: Rs. 999 / yr</span>
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#1E9E5A]" />
+                          </div>
+                          <span className="text-xs font-black text-[#073B70] block">Annual Verified Badge</span>
+                          <span className="text-xs font-bold text-[#1E9E5A]">NPR 999 / year</span>
+                          <p className="text-[11px] text-gray-500 leading-snug">
+                            Standalone Government ID check (Citizenship/License/Reg) valid for 1 full year.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsVerifyModalOpen(false);
+                            setUpgradeInitialPackage('VERIFIED_YEARLY');
+                            setIsUpgradeModalOpen(true);
+                          }}
+                          className="w-full py-2 bg-[#1E9E5A] hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition shadow-xs text-center cursor-pointer mt-1"
+                        >
+                          Get Badge Rs. 999/yr (Way 2)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-2 text-right">
+              <button
+                type="button"
+                onClick={() => setIsVerifyModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          HELP & SUPPORT MODAL
+         ========================================================================= */}
+      {isHelpModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-[#DDE3EA] space-y-4 sm:space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto my-auto">
+            <div className="flex items-center justify-between border-b border-[#F2F5F9] pb-3">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-[#073B70]" />
+                <h3 className="font-black text-base text-[#263445]">Help &amp; Support</h3>
+              </div>
+              <button 
+                onClick={() => setIsHelpModalOpen(false)}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <span className="font-bold text-[#073B70] block">How Direct Service Charge Works</span>
+                <p className="text-gray-600 text-[11px] leading-relaxed">
+                  RoomAndJob is a pure mediator. Seekers and posters negotiate and settle direct service charges directly upon room inspection or job offer acceptance. We do not hold escrow custody.
+                </p>
+              </div>
+
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <span className="font-bold text-[#073B70] block">48–72h Confirmation Window</span>
+                <p className="text-gray-600 text-[11px] leading-relaxed">
+                  During the 48–72h period following a room visit or job start, seekers can verify living conditions or job terms before the listing is finalized in the platform records.
+                </p>
+              </div>
+
+              <a
+                href="https://wa.me/9779841234567?text=Hello%20RoomAndJob%20Support"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition"
+              >
+                <span>Chat with WhatsApp Support</span>
+              </a>
+            </div>
+
+            <div className="pt-1 text-right">
+              <button
+                type="button"
+                onClick={() => setIsHelpModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* UPGRADE PACKAGES MODAL (ACCESSIBLE FROM ANY PAGE VIA NAVBAR) */}
+      <UpgradePackageModal
+        isOpen={isUpgradeModalOpen}
+        initialPackageId={upgradeInitialPackage}
+        onClose={() => {
+          setIsUpgradeModalOpen(false);
+          setUpgradeInitialPackage(undefined);
+        }}
+      />
+
+      {/* POST TYPE SELECTION MODAL (BOTTOM-SHEET IN MOBILE, DIALOG IN DESKTOP) */}
+      <PostTypeModal
+        isOpen={isPostTypeModalOpen}
+        onClose={() => setIsPostTypeModalOpen(false)}
+      />
+    </>
+  );
+};

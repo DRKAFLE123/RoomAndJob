@@ -1,0 +1,358 @@
+'use client';
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Navbar } from '@/components/Navbar';
+import { FeedFilter, SortOption } from '@/components/FeedFilter';
+import { ListingCard } from '@/components/ListingCard';
+import { ThoughtCard } from '@/components/ThoughtCard';
+import { HeroBannerCarousel } from '@/components/HeroBannerCarousel';
+import { PostTypeModal } from '@/components/PostTypeModal';
+import { Footer } from '@/components/Footer';
+import { MOCK_LISTINGS } from '@/data/mockListings';
+import { useAuth } from '@/context/AuthContext';
+import { Listing } from '@/types';
+import { 
+  ShieldAlert, 
+  Coins, 
+  MapPin, 
+  Lock, 
+  ArrowRight,
+  ArrowUpDown,
+  ChevronDown
+} from 'lucide-react';
+import Link from 'next/link';
+
+export default function HomePage() {
+  const router = useRouter();
+  const { user, openAuthModal } = useAuth();
+
+  const [currentCountry, setCurrentCountry] = useState<string>('Nepal');
+  const [selectedCity, setSelectedCity] = useState<string>('All Cities');
+  const [activeTab, setActiveTab] = useState<'all' | 'room' | 'job' | 'thought'>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [commissionFilter, setCommissionFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
+  const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState<boolean>(false);
+  const [allListings, setAllListings] = useState<Listing[]>(MOCK_LISTINGS);
+
+  // Load saved country from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('roomandjob_country');
+      if (saved) setCurrentCountry(saved);
+    }
+  }, []);
+
+  // When country changes, reset city filter to All Cities and persist
+  const handleCountryChange = (country: string) => {
+    setCurrentCountry(country);
+    setSelectedCity('All Cities');
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('roomandjob_country', country);
+    }
+  };
+
+  // Fetch real posts from API and merge
+  useEffect(() => {
+    async function fetchLivePosts() {
+      try {
+        const res = await fetch('/api/posts');
+        const data = await res.json();
+        if (data.posts && data.posts.length > 0) {
+          const formattedPosts: Listing[] = data.posts.map((p: any) => ({
+            id: p.id,
+            type: p.type === 'JOB' ? 'job' : 'room',
+            title: p.title,
+            category: p.category,
+            price: p.price,
+            pricePeriod: p.pricePeriod || 'month',
+            commissionAmount: p.commissionAmount,
+            commissionPercent: p.commissionPercent,
+            country: p.country || 'Nepal',
+            city: p.district || 'Kathmandu',
+            area: p.area,
+            landmark: p.landmark,
+            images: p.images.length > 0 ? p.images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80'],
+            posterName: p.poster?.name || 'Verified User',
+            posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
+            posterType: p.posterType || (p.poster?.role === 'AGENCY' ? 'agency' : 'person'),
+            posterPhone: p.poster?.phone || '+9779841234567',
+            isStudentVerified: p.poster?.isStudentVerified,
+            isPhoneVerified: p.poster?.isPhoneVerified ?? true,
+            posterRating: p.poster?.rating || 5.0,
+            dealsCompleted: p.poster?.dealsCompleted || 0,
+            createdAt: 'Just now',
+            facilities: p.facilities,
+            jobType: p.jobType,
+            requirements: p.requirements,
+            whoCanRent: p.whoCanRent,
+            likesCount: 1,
+            commentsCount: 0,
+          }));
+
+          setAllListings([...formattedPosts, ...MOCK_LISTINGS]);
+        }
+      } catch (err) {
+        // Fallback to MOCK_LISTINGS
+      }
+    }
+    fetchLivePosts();
+  }, []);
+
+  // Handle tab switching & smooth scrolling:
+  // - "all" (Home): shows hero banner and scrolls to the very top with hero banner
+  // - "room", "job", "thought": scrolls directly to the available listings top
+  const handleSelectTab = (tab: 'all' | 'room' | 'job' | 'thought') => {
+    setActiveTab(tab);
+
+    if (tab === 'all') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setTimeout(() => {
+        const feedElem = document.getElementById('listings-feed');
+        if (feedElem) {
+          const navOffset = 70;
+          const targetY = feedElem.getBoundingClientRect().top + window.pageYOffset - navOffset;
+          window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
+    }
+  };
+
+  // Sync tab from URL query params (e.g. /?tab=room) on initial load
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam === 'room' || tabParam === 'job' || tabParam === 'thought') {
+        handleSelectTab(tabParam as any);
+      }
+    }
+  }, []);
+
+  const handleHeroPostClick = () => {
+    if (!user) {
+      openAuthModal('/post');
+    } else {
+      setIsPostTypeModalOpen(true);
+    }
+  };
+
+  // Filter & Sort listings based on Country, City, Tab, Search query, Category, Verified, and Price Sort
+  const filteredListings = useMemo(() => {
+    const list = allListings.filter((item) => {
+      // Country matching
+      const itemCountry = item.country || (['Seoul', 'Ansan'].includes(item.city) ? 'South Korea' : ['Tokyo', 'Osaka'].includes(item.city) ? 'Japan' : 'Nepal');
+      const countryMatches = itemCountry.toLowerCase() === currentCountry.toLowerCase();
+
+      // City matching
+      const cityMatches = selectedCity === 'All Cities' || item.city.toLowerCase() === selectedCity.toLowerCase();
+      
+      // Tab matching
+      const tabMatches = activeTab === 'all' || item.type === activeTab;
+
+      // Category matching
+      const catMatches = !selectedCategory || item.category === selectedCategory;
+
+      // Search query matching (area, title, category, landmark)
+      const q = searchQuery.toLowerCase();
+      const searchMatches = !searchQuery || 
+        item.title.toLowerCase().includes(q) ||
+        item.area.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.landmark && item.landmark.toLowerCase().includes(q));
+
+      // Verified only
+      const verifiedMatches = !verifiedOnly || item.isStudentVerified || item.isPhoneVerified;
+
+      // Commission matching
+      let commissionMatches = true;
+      if (commissionFilter === '0') {
+        commissionMatches = item.commissionPercent === 0;
+      } else if (commissionFilter === 'low') {
+        commissionMatches = item.commissionPercent > 0 && item.commissionPercent <= 10;
+      } else if (commissionFilter === 'mid') {
+        commissionMatches = item.commissionPercent > 10 && item.commissionPercent <= 20;
+      } else if (commissionFilter === 'high') {
+        commissionMatches = item.commissionPercent > 20;
+      }
+
+      return countryMatches && cityMatches && tabMatches && catMatches && searchMatches && verifiedMatches && commissionMatches;
+    });
+
+    // Apply Sorting
+    return list.sort((a, b) => {
+      if (sortBy === 'price_asc') {
+        return a.price - b.price;
+      }
+      if (sortBy === 'price_desc') {
+        return b.price - a.price;
+      }
+      if (sortBy === 'popular') {
+        return b.likesCount - a.likesCount;
+      }
+      return 0; // default newest
+    });
+  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, searchQuery, verifiedOnly, commissionFilter, sortBy]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
+      
+      {/* Navigation (With Country Selector Only) */}
+      <Navbar
+        currentCountry={currentCountry}
+        onSelectCountry={handleCountryChange}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-12">
+
+        {/* Hero Banner / Highlight Carousel (Brand + Geo-Targeted Sponsored Ads: exclusively shown in All Listings / Home) */}
+        {activeTab === 'all' && (
+          <HeroBannerCarousel 
+            currentCountry={currentCountry} 
+            onPostClick={handleHeroPostClick} 
+            onSelectTab={handleSelectTab}
+          />
+        )}
+
+        {/* Scam Warning & Trust Alert Banner */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-amber-900 text-xs sm:text-sm mb-5 shadow-xs">
+          <div className="flex items-start sm:items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[#D96A00] flex-shrink-0 mt-0.5 sm:mt-0" />
+            <span className="leading-snug">
+              <strong>Trust &amp; Safety:</strong> Deal directly with verified persons [P] and agencies [A]. Always inspect the room or verify job terms in person before paying any agreed service charge.
+            </span>
+          </div>
+          <Link href="/terms" className="text-[#073B70] font-bold underline whitespace-nowrap text-xs hover:text-[#052A50] self-end sm:self-auto">
+            Safety Tips
+          </Link>
+        </div>
+
+        {/* ATTACHED UNIFIED SEARCH & FILTER BAR & AVAILABLE LISTINGS TOP */}
+        <div id="listings-feed" className="scroll-mt-20">
+          <FeedFilter
+            currentCountry={currentCountry}
+            selectedCity={selectedCity}
+            onCityChange={setSelectedCity}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedCategory={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+            commissionFilter={commissionFilter}
+            onCommissionFilterChange={setCommissionFilter}
+            verifiedOnly={verifiedOnly}
+            onVerifiedOnlyToggle={() => setVerifiedOnly(!verifiedOnly)}
+            activeTab={activeTab}
+          />
+        </div>
+
+        {/* Feed Header with Result Count & Active Region on Left, Sorting Option on Right */}
+        <div className="flex items-center justify-between mb-4 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-base sm:text-lg font-black text-[#263445] whitespace-nowrap">
+              {activeTab === 'job' 
+                ? 'Available Jobs' 
+                : activeTab === 'room' 
+                ? 'Rooms & Flats' 
+                : activeTab === 'thought' 
+                ? '💬 Community Thoughts (Chautari)' 
+                : 'Live Feed'}
+            </h2>
+            <span className="text-xs font-bold bg-[#FFFFFF] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full text-[#073B70] whitespace-nowrap">
+              📍 {selectedCity === 'All Cities' ? currentCountry : `${selectedCity}, ${currentCountry}`} ({filteredListings.length})
+            </span>
+          </div>
+
+          {/* Sorting Option Pill on Right Side (Desktop + Mobile) */}
+          <div className="relative inline-flex items-center gap-1.5 bg-white border border-[#DDE3EA] hover:border-[#073B70] px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs transition cursor-pointer flex-shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#073B70] shrink-0 pointer-events-none" />
+            <span className="text-xs font-bold text-[#073B70] pointer-events-none">
+              {sortBy === 'price_asc' ? 'Price: Low-High' : sortBy === 'price_desc' ? 'Price: High-Low' : sortBy === 'popular' ? 'Popular' : 'Newest'}
+            </span>
+            <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
+            >
+              <option value="newest">Newest First</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="popular">Most Popular</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Listings Grid */}
+        {filteredListings.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            {filteredListings.map((listing) => (
+              listing.type === 'thought' ? (
+                <ThoughtCard key={listing.id} thought={listing} />
+              ) : (
+                <ListingCard key={listing.id} listing={listing} />
+              )
+            ))}
+            {/* POST TYPE SELECTION MODAL */}
+      <PostTypeModal
+        isOpen={isPostTypeModalOpen}
+        onClose={() => setIsPostTypeModalOpen(false)}
+      />
+    </div>
+        ) : (
+          <div className="bg-[#FFFFFF] rounded-2xl sm:rounded-3xl border border-[#DDE3EA] p-10 sm:p-14 text-center my-6 space-y-3">
+            <MapPin className="w-12 h-12 text-gray-300 mx-auto" />
+            <h3 className="text-base font-bold text-[#263445]">No listings found matching your filters</h3>
+            <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto">
+              Be the first to post a room or job opening in {selectedCity === 'All Cities' ? currentCountry : selectedCity} and earn commission!
+            </p>
+            <div className="pt-2 flex justify-center gap-2">
+              <button 
+                onClick={() => {
+                  setSelectedCity('All Cities');
+                  setSearchQuery('');
+                  setSelectedCategory('');
+                  setVerifiedOnly(false);
+                  setSortBy('newest');
+                }}
+                className="px-4 py-2 bg-[#073B70] text-white rounded-xl text-xs font-bold hover:bg-[#052A50] transition"
+              >
+                Reset All Filters
+              </button>
+
+              <Link
+                href="/post"
+                className="px-4 py-2 bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white rounded-xl text-xs font-black transition shadow-xs"
+              >
+                + Post Room or Job
+              </Link>
+    </div>
+            {/* POST TYPE SELECTION MODAL */}
+      <PostTypeModal
+        isOpen={isPostTypeModalOpen}
+        onClose={() => setIsPostTypeModalOpen(false)}
+      />
+    </div>
+        )}
+
+      </main>
+
+      {/* Structured Multi-Column Footer */}
+      <Footer />
+
+      {/* POST TYPE SELECTION MODAL */}
+      <PostTypeModal
+        isOpen={isPostTypeModalOpen}
+        onClose={() => setIsPostTypeModalOpen(false)}
+      />
+    </div>
+  );
+}

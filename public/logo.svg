@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" fill="none">
+  <!-- House Chimney -->
+  <path d="M308 170V118H360V208" stroke="#073B70" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- House Roof & Walls -->
+  <path d="M68 226 L256 94 L414 226" stroke="#073B70" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Left Wall -->
+  <path d="M86 222 V340" stroke="#073B70" stroke-width="26" stroke-linecap="round"/>
+  <!-- Right Wall -->
+  <path d="M394 222 V304" stroke="#073B70" stroke-width="26" stroke-linecap="round"/>
+
+  <!-- 4-Pane Attic Window -->
+  <rect x="224" y="160" width="18" height="18" rx="4" fill="#073B70"/>
+  <rect x="250" y="160" width="18" height="18" rx="4" fill="#073B70"/>
+  <rect x="224" y="186" width="18" height="18" rx="4" fill="#073B70"/>
+  <rect x="250" y="186" width="18" height="18" rx="4" fill="#073B70"/>
+
+  <!-- BED (Symbolizing Room) -->
+  <!-- Bed Headboard -->
+  <rect x="120" y="238" width="18" height="88" rx="9" fill="#073B70"/>
+  <!-- Pillow -->
+  <ellipse cx="166" cy="265" rx="19" ry="12" fill="#073B70"/>
+  <!-- Person/Bed Body -->
+  <path d="M192 278 C192 260 206 256 226 256 H250 V278 H192 Z" fill="#073B70"/>
+  <!-- Mattress & Frame -->
+  <rect x="120" y="278" width="134" height="28" rx="6" fill="#073B70"/>
+  <!-- Bed Footboard / Leg -->
+  <path d="M236 294 V328" stroke="#073B70" stroke-width="18" stroke-linecap="round"/>
+
+  <!-- BRIEFCASE (Symbolizing Job) -->
+  <!-- Handle -->
+  <path d="M296 244 V232 C296 224 302 218 310 218 H326 C334 218 340 224 340 232 V244" stroke="#073B70" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <!-- Body -->
+  <rect x="268" y="244" width="102" height="76" rx="14" fill="#073B70"/>
+  <!-- Clasp Seam -->
+  <path d="M268 274 H370" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Center Clasp Latch -->
+  <rect x="307" y="266" width="18" height="16" rx="4" fill="#073B70" stroke="#FFFFFF" stroke-width="4"/>
+
+  <!-- ORANGE SWOOSH & GROWTH ARROW (Symbolizing Earn & Momentum) -->
+  <!-- Flowing Bottom Swoosh Ribbon -->
+  <path d="M 42 384 C 110 326, 218 318, 334 354 C 364 363, 396 376, 420 348 C 390 398, 280 404, 164 368 C 112 352, 68 368, 42 384 Z" fill="#FF8500"/>
+
+  <!-- Upward Arrow Shaft & Head -->
+  <path d="M 402 344 C 424 316, 436 288, 442 274" stroke="#FF8500" stroke-width="22" stroke-linecap="round"/>
+  <!-- Arrowhead Pointer -->
+  <path d="M 462 262 L 396 270 L 434 314 Z" fill="#FF8500"/>
+
+  <!-- Radiant Growth Rays -->
+  <line x1="442" y1="248" x2="456" y2="216" stroke="#FF8500" stroke-width="12" stroke-linecap="round"/>
+  <line x1="468" y1="262" x2="492" y2="236" stroke="#FF8500" stroke-width="12" stroke-linecap="round"/>
+  <line x1="472" y1="288" x2="500" y2="280" stroke="#FF8500" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- CASH / DIRECT FEE BADGE (Replacing Currency Sign with Universal Banknote) -->
+  <circle cx="364" cy="354" r="48" fill="#FF8500" stroke="#FFFFFF" stroke-width="9"/>
+  <!-- Banknote Outline -->
+  <rect x="330" y="336" width="68" height="36" rx="6" stroke="#FFFFFF" stroke-width="6" fill="none"/>
+  <!-- Center Cash Note Coin/Dot -->
+  <circle cx="364" cy="354" r="9" fill="#FFFFFF"/>
+</svg>
