@@ -225,15 +225,15 @@ export const AuthModal: React.FC = () => {
         </button>
 
         {/* Modal Header */}
-        <div className="flex flex-col items-center text-center mb-6">
+        <div className="flex flex-col items-center text-center mb-5">
           <Logo size="md" />
-          <h2 className="text-xl font-black text-[#073B70] mt-3">
-            {step === 'phone' ? 'Login or Sign Up' : (isExistingUser ? 'Welcome Back!' : 'Create Your Account')}
+          <h2 className="text-lg sm:text-xl font-black text-[#073B70] mt-3">
+            {step === 'phone' ? 'Login or Sign Up' : 'Verify Code'}
           </h2>
-          <p className="text-xs text-gray-500 mt-1 max-w-xs leading-relaxed">
+          <p className="text-xs text-gray-500 mt-1 max-w-xs">
             {step === 'phone'
-              ? 'Find verified rooms, apply to direct jobs, or post vacancies with zero hidden cuts.'
-              : `Enter the 6-digit SMS verification code sent to ${fullPhone}`}
+              ? 'Enter your phone number to continue'
+              : `Enter the 6-digit code sent to ${fullPhone}`}
           </p>
         </div>
 
@@ -250,12 +250,12 @@ export const AuthModal: React.FC = () => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-[#263445]">
-                  Phone Number (Nepal, Korea, Japan) <span className="text-red-500">*</span>
+                  Phone Number
                 </label>
                 {typeof window !== 'undefined' && localStorage.getItem('roomandjob_remembered_phone') === fullPhone && phoneNumber && (
                   <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1">
                     <Save className="w-2.5 h-2.5" />
-                    <span>Remembered</span>
+                    <span>Saved</span>
                   </span>
                 )}
               </div>
@@ -265,9 +265,9 @@ export const AuthModal: React.FC = () => {
                   onChange={(e) => setCountryCode(e.target.value)}
                   className="bg-transparent px-3 py-2.5 text-xs font-bold text-[#073B70] outline-none border-r border-[#DDE3EA] cursor-pointer"
                 >
-                  <option value="+977">🇳🇵 +977 (Nepal)</option>
-                  <option value="+82">🇰🇷 +82 (Korea)</option>
-                  <option value="+81">🇯🇵 +81 (Japan)</option>
+                  <option value="+977">🇳🇵 +977</option>
+                  <option value="+82">🇰🇷 +82</option>
+                  <option value="+81">🇯🇵 +81</option>
                 </select>
                 <input
                   type="tel"
@@ -280,13 +280,10 @@ export const AuthModal: React.FC = () => {
                   className="w-full px-3 py-2.5 bg-transparent text-sm font-semibold text-[#263445] placeholder-gray-400 outline-none"
                 />
               </div>
-              <span className="text-[11px] text-gray-400 mt-1 block">
-                Standard SMS OTP verification. No password needed.
-              </span>
             </div>
 
             {/* Remember Phone Number Checkbox */}
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2 pt-0.5">
               <input
                 type="checkbox"
                 id="remember_phone"
@@ -294,17 +291,17 @@ export const AuthModal: React.FC = () => {
                 onChange={(e) => setRememberNumber(e.target.checked)}
                 className="w-4 h-4 text-[#FF7A00] rounded-sm border-gray-300 focus:ring-[#FF7A00] cursor-pointer"
               />
-              <label htmlFor="remember_phone" className="text-xs text-[#263445] font-semibold cursor-pointer select-none">
-                Remember this phone number on this device
+              <label htmlFor="remember_phone" className="text-xs text-[#263445] font-medium cursor-pointer select-none">
+                Remember number on this device
               </label>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
             >
-              <span>{isLoading ? 'Checking Number...' : 'Continue with Phone Number'}</span>
+              <span>{isLoading ? 'Sending Code...' : 'Continue'}</span>
               <ArrowRight className="w-4 h-4 text-white" />
             </button>
           </form>
@@ -312,45 +309,19 @@ export const AuthModal: React.FC = () => {
           /* STEP 2: OTP Entry & Profile Registration/Login */
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             
-            {/* Account Status Identification Badge */}
-            {isExistingUser ? (
-              <div className="p-3 bg-blue-50 border border-blue-200/80 rounded-2xl flex items-center gap-3 animate-in fade-in">
-                <div className="w-9 h-9 rounded-full bg-[#073B70] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                  {existingUserName ? existingUserName.charAt(0) : 'U'}
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#073B70] block">
-                    Existing Account Found
-                  </span>
-                  <span className="text-xs font-bold text-[#263445] truncate block">
-                    Welcome back, {existingUserName || 'Poster'}!
-                  </span>
-                  <span className="text-[10px] text-gray-500 block">
-                    Opening your same account, wallet, &amp; listings for {fullPhone}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3 bg-emerald-50 border border-emerald-200/80 rounded-2xl flex items-center gap-3 animate-in fade-in">
-                <CheckCircle2 className="w-6 h-6 text-[#1E9E5A] shrink-0" />
-                <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#1E9E5A] block">
-                    New Account Registration
-                  </span>
-                  <span className="text-xs font-bold text-[#263445] block">
-                    Registering new profile for {fullPhone}
-                  </span>
-                  <span className="text-[10px] text-gray-500 block">
-                    Choose role &amp; enter OTP to activate your account.
-                  </span>
-                </div>
+            {/* Account Welcome if Existing User */}
+            {isExistingUser && existingUserName && (
+              <div className="px-3 py-2 bg-blue-50/70 border border-blue-200/60 rounded-xl text-center">
+                <span className="text-xs font-bold text-[#073B70]">
+                  Welcome back, {existingUserName}!
+                </span>
               </div>
             )}
 
             {/* 6-Digit Verification Code */}
             <div>
-              <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                6-Digit Verification Code <span className="text-red-500">*</span>
+              <label className="block text-xs font-bold text-[#263445] mb-1.5 text-center">
+                6-Digit Code
               </label>
               <div className="relative">
                 <input
@@ -360,7 +331,7 @@ export const AuthModal: React.FC = () => {
                   maxLength={6}
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="123456"
+                  placeholder="000000"
                   autoFocus
                   required
                   className="w-full px-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-center text-xl font-mono tracking-widest font-black text-[#073B70] outline-none shadow-2xs"
@@ -374,12 +345,12 @@ export const AuthModal: React.FC = () => {
               )}
             </div>
 
-            {/* If New User Registration: Ask for Name and Account Type [P] vs [A] */}
-            {!isExistingUser ? (
+            {/* If New User Registration: Ask for Name and Account Type */}
+            {!isExistingUser && (
               <div className="pt-2 border-t border-[#F2F5F9] space-y-3 animate-in fade-in">
                 <div>
                   <label className="block text-xs font-bold text-[#263445] mb-1">
-                    Your Full Name <span className="text-gray-400 font-normal">(Optional)</span>
+                    Full Name <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
                   <input
                     type="text"
@@ -392,57 +363,45 @@ export const AuthModal: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                    Account Classification <span className="text-red-500">*</span>
+                    Account Type
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setPosterRole('person')}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
                         posterRole === 'person'
-                          ? 'border-[#073B70] bg-blue-50/60 text-[#073B70] font-bold shadow-2xs'
+                          ? 'border-[#073B70] bg-blue-50/70 text-[#073B70] font-bold shadow-2xs'
                           : 'border-[#DDE3EA] bg-white text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      <User className="w-4 h-4 text-[#073B70] shrink-0" />
-                      <div className="min-w-0">
-                        <span className="text-xs block font-extrabold truncate">Person [P]</span>
-                        <span className="text-[10px] text-gray-500 block truncate">Individual / Owner</span>
-                      </div>
+                      <User className="w-4 h-4 text-[#073B70]" />
+                      <span className="text-xs font-bold">Individual / Owner</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setPosterRole('agency')}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
                         posterRole === 'agency'
-                          ? 'border-[#FF7A00] bg-amber-50/60 text-[#FF7A00] font-bold shadow-2xs'
+                          ? 'border-[#FF7A00] bg-amber-50/70 text-[#FF7A00] font-bold shadow-2xs'
                           : 'border-[#DDE3EA] bg-white text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      <Building2 className="w-4 h-4 text-[#FF7A00] shrink-0" />
-                      <div className="min-w-0">
-                        <span className="text-xs block font-extrabold truncate">Agency [A]</span>
-                        <span className="text-[10px] text-gray-500 block truncate">Office / Business</span>
-                      </div>
+                      <Building2 className="w-4 h-4 text-[#FF7A00]" />
+                      <span className="text-xs font-bold">Agency / Broker</span>
                     </button>
                   </div>
                 </div>
-              </div>
-            ) : (
-              /* If Existing User: Optional display of profile name */
-              <div className="text-xs text-gray-500 flex items-center justify-between px-1">
-                <span>Account Name: <strong className="text-[#073B70]">{existingUserName || 'Registered User'}</strong></span>
-                <span className="text-[10px] text-gray-400">Settings retained</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white font-black text-sm shadow-sm transition disabled:opacity-50 cursor-pointer"
+              className="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white font-black text-sm shadow-sm transition disabled:opacity-50 cursor-pointer"
             >
-              {isLoading ? 'Verifying...' : (isExistingUser ? 'Open My Account →' : 'Complete Registration →')}
+              {isLoading ? 'Verifying...' : (isExistingUser ? 'Log In' : 'Sign Up')}
             </button>
 
             <button
@@ -453,7 +412,7 @@ export const AuthModal: React.FC = () => {
               }}
               className="w-full text-center text-xs text-gray-500 hover:text-[#073B70] transition cursor-pointer"
             >
-              ← Change phone number
+              ← Edit phone number
             </button>
           </form>
         )}
@@ -462,9 +421,9 @@ export const AuthModal: React.FC = () => {
         <div id="firebase-recaptcha-container"></div>
 
         {/* Security Assurance */}
-        <div className="mt-6 pt-4 border-t border-[#F2F5F9] flex items-center justify-center gap-2 text-[11px] text-gray-400">
+        <div className="mt-4 pt-3 border-t border-[#F2F5F9] flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
           <ShieldCheck className="w-3.5 h-3.5 text-[#1E9E5A]" />
-          <span>Verified Phone Login • Electronic Transactions Act Compliant</span>
+          <span>Secure SMS verification</span>
         </div>
       </div>
     </div>
