@@ -347,12 +347,12 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
             </div>
           )}
 
-          {/* Bottom-Left Price Tag */}
-          <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/80 shadow-md">
-            <span className="text-base sm:text-lg font-black text-[#073B70]">
+          {/* Bottom-Left Price Tag (Clean, Proportionate Size) */}
+          <div className="absolute bottom-2.5 left-2.5 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/80 shadow-sm">
+            <span className="text-xs sm:text-sm font-extrabold text-[#073B70]">
               {formatPrice(listing.price, listing.city)}
             </span>
-            <span className="text-xs text-gray-500 font-medium">/{listing.pricePeriod || 'month'}</span>
+            <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium ml-0.5">/{listing.pricePeriod || 'month'}</span>
           </div>
         </Link>
 
@@ -481,17 +481,18 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           )}
         </div>
 
-        {/* 4. CARD FOOTER: Social stats & Action button */}
+        {/* 4. CARD FOOTER: Social stats (Like, Comment, Share) & Action button */}
         <div className="pt-3 border-t border-[#F2F5F9] flex items-center justify-between">
-          <div className="flex items-center gap-3.5 text-gray-500">
+          <div className="flex items-center gap-4 sm:gap-5 text-gray-500">
             {/* React / Like */}
             <button 
               onClick={handleLike}
-              className={`flex items-center gap-1 text-xs font-semibold transition ${
+              className={`flex items-center gap-1.5 text-xs sm:text-sm font-semibold transition active:scale-110 cursor-pointer ${
                 liked ? 'text-red-500' : 'hover:text-red-500'
               }`}
+              title={liked ? "Unlike listing" : "Like listing"}
             >
-              <Heart className={`w-4 h-4 ${liked ? 'fill-red-500 text-red-500' : ''}`} />
+              <Heart className={`w-[18px] h-[18px] sm:w-5 sm:h-5 ${liked ? 'fill-red-500 text-red-500' : ''}`} />
               <span>{likesCount}</span>
             </button>
 
@@ -501,29 +502,20 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
                 e.stopPropagation();
                 setIsQAModalOpen(true);
               }}
-              className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-[#073B70] transition cursor-pointer"
+              className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gray-500 hover:text-[#073B70] transition active:scale-110 cursor-pointer"
               title="View public questions & answers"
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               <span>{comments.length}</span>
             </button>
 
-            {/* Public Saves Count */}
-            <span 
-              className="flex items-center gap-1 text-xs font-semibold text-gray-500" 
-              title={`${savesCount} people saved this listing`}
-            >
-              <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-[#FF8500] text-[#FF8500]' : 'text-gray-400'}`} />
-              <span>{savesCount}</span>
-            </span>
-
-            {/* Share */}
+            {/* Share Button */}
             <button 
               onClick={handleShare}
-              className="p-1 rounded-md hover:text-[#073B70] hover:bg-[#F2F5F9] transition"
+              className="p-1 rounded-lg text-gray-500 hover:text-[#073B70] hover:bg-[#F2F5F9] transition active:scale-110 cursor-pointer"
               title="Share listing link"
             >
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
             </button>
           </div>
 
