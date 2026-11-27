@@ -28,6 +28,7 @@ enum Plan {
 enum PostType {
   ROOM
   JOB
+  THOUGHT
 }
 
 enum PostStatus {

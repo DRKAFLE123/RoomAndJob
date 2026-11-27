@@ -12,7 +12,7 @@ export async function GET(
     }
 
     try {
-      const post = await prisma.post.findUnique({
+      let post = await prisma.post.findUnique({
         where: { id },
         include: {
           poster: {
@@ -30,6 +30,29 @@ export async function GET(
           },
         },
       });
+
+      // Flexible fallback between '1' and 'post_1'
+      if (!post) {
+        const altId = id.startsWith('post_') ? id.replace('post_', '') : `post_${id}`;
+        post = await prisma.post.findUnique({
+          where: { id: altId },
+          include: {
+            poster: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                role: true,
+                avatarUrl: true,
+                isStudentVerified: true,
+                isPhoneVerified: true,
+                rating: true,
+                dealsCompleted: true,
+              },
+            },
+          },
+        });
+      }
 
       if (!post) {
         return NextResponse.json({ error: 'Post not found' }, { status: 404 });

@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
           },
         },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        take: 200,
       });
 
       return NextResponse.json({ success: true, posts });
@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
     try {
       const newPost = await prisma.post.create({
         data: {
-          type: type === 'JOB' ? 'JOB' : 'ROOM',
+          type: (isThought ? 'THOUGHT' : (type === 'JOB' ? 'JOB' : 'ROOM')) as any,
           category,
           title,
           description: description || `${category} in ${area}`,
