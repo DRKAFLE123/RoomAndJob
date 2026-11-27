@@ -398,7 +398,7 @@ export default function HomePage() {
         {/* Feed Header with Result Count & Active Region on Left, Sorting Option on Right */}
         <div className="flex items-center justify-between mb-4 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-base sm:text-lg font-black text-[#263445] whitespace-nowrap">
+            <h1 className="text-base sm:text-lg font-black text-[#263445] whitespace-nowrap">
               {activeTab === 'job' 
                 ? 'Available Jobs' 
                 : activeTab === 'room' 
@@ -406,7 +406,7 @@ export default function HomePage() {
                 : activeTab === 'thought' 
                 ? '💬 Community Thoughts (Chautari)' 
                 : 'Live Feed'}
-            </h2>
+            </h1>
             <span className="text-xs font-bold bg-[#FFFFFF] border border-[#DDE3EA] px-2.5 py-0.5 rounded-full text-[#073B70] whitespace-nowrap">
               📍 {selectedCity === 'All Cities' ? currentCountry : `${selectedCity}, ${currentCountry}`} ({filteredListings.length})
             </span>
