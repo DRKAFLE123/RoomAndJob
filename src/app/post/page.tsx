@@ -1479,11 +1479,14 @@ function PostPageContent() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-[#263445] flex items-center gap-1.5">
                       <Video className="w-3.5 h-3.5 text-[#FF8500]" />
-                      <span>Video Tour Link</span>
+                      <span>Room / Flat Video Link</span>
                       <span className="text-gray-400 font-normal">(Optional)</span>
                     </label>
                     <span className="text-[10px] text-gray-400 font-medium">TikTok • Facebook • YouTube</span>
                   </div>
+                  <p className="text-[11px] text-gray-500 leading-normal">
+                    Add room/flat video link from your social media by copying the link.
+                  </p>
                   <div className="flex rounded-xl border border-[#DDE3EA] focus-within:border-[#073B70] overflow-hidden bg-white shadow-2xs">
                     <span className="px-2.5 py-2 text-xs font-bold text-gray-400 bg-gray-50 border-r border-[#DDE3EA] select-none flex items-center">
                       🔗
@@ -1492,7 +1495,7 @@ function PostPageContent() {
                       type="url"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
-                      placeholder="tiktok.com/... or fb.watch/... or youtu.be/..."
+                      placeholder="Paste copied video link here (TikTok, Facebook, YouTube)"
                       className="w-full px-3 py-2 text-xs sm:text-sm text-[#263445] outline-none"
                     />
                   </div>
