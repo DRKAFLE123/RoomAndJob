@@ -245,7 +245,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="relative">
                 <button
                   onClick={() => setIsCountryOpen(!isCountryOpen)}
-                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] text-xs font-bold transition shadow-2xs cursor-pointer"
+                  className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full border text-[#073B70] text-xs font-bold transition shadow-2xs cursor-pointer ${
+                    isCountryOpen 
+                      ? 'bg-white border-[#073B70] ring-2 ring-[#073B70]/10' 
+                      : 'bg-[#F2F5F9] border-[#DDE3EA] hover:border-[#073B70]'
+                  }`}
                   title={`Selected Country: ${selectedCountryObj.name} (${selectedCountryObj.code})`}
                 >
                   <img 
@@ -256,7 +260,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="hidden sm:inline font-black text-xs text-[#073B70] tracking-wide">
                     {selectedCountryObj.code}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 flex-shrink-0 ${
+                    isCountryOpen ? 'rotate-180 text-[#073B70] opacity-100' : 'opacity-60'
+                  }`} />
                 </button>
 
                 {isCountryOpen && (
@@ -265,7 +271,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className="fixed inset-0 z-10" 
                       onClick={() => setIsCountryOpen(false)}
                     />
-                    <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-64 bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
+                      {/* Visual caret pointing to trigger button */}
+                      <div className="hidden sm:block absolute -top-1.5 left-5 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
+                      <div className="sm:hidden absolute -top-1.5 right-4 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
+                      
                       <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1 border-b border-gray-100 pb-2 mb-1">
                         <Globe className="w-3 h-3 text-[#073B70]" />
                         <span>Select Country / Region</span>
