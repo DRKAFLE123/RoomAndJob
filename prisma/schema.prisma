@@ -85,6 +85,7 @@ model User {
   reviewsReceived   Review[]     @relation("ReviewsReceived")
   sessions          Session[]
   savedSearches     SavedSearch[]
+  upgradeRequests   UpgradeRequest[]
 
   @@index([phone])
 }
@@ -258,5 +259,46 @@ model SavedSearch {
   notifySms Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  @@index([userId])
+}
+
+model SiteSettings {
+  id           String   @id @default("singleton")
+  siteName     String   @default("RoomAndJob")
+  tagline      String   @default("Post and Earn")
+  logoUrl      String?
+  primaryColor String   @default("#073B70")
+  accentColor  String   @default("#FF8500")
+  headerLinks  Json     @default("[]")
+  footerText   String   @default("© 2026 RoomAndJob. All rights reserved.")
+  contactEmail String   @default("digitalnomadsnpl@gmail.com")
+  supportPhone String   @default("+977-980-0000000")
+  updatedAt    DateTime @updatedAt
+}
+
+model PlanConfig {
+  id               String   @id  // "FREE" | "PRO" | "BUSINESS"
+  displayName      String
+  postLimit        Int
+  commissionCapPct Int      @default(0)
+  priceNPR         Int      @default(0)
+  features         Json     @default("[]")
+  isActive         Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}
+
+model UpgradeRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fromPlan    Plan
+  toPlan      Plan
+  status      String   @default("PENDING")  // PENDING | APPROVED | REJECTED
+  adminNote   String?
+  paymentRef  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
   @@index([userId])
 }
