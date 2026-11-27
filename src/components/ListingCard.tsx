@@ -283,7 +283,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
 
       {/* 2. CARD IMAGE WITH BEAUTIFUL OVERLAYS */}
       <div className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group">
-        <Link href={`/listing/${listing.id}`} className="block w-full h-full relative">
+        <Link 
+          href={`/listing/${listing.id}`} 
+          onClick={() => {
+            if (typeof window !== 'undefined') {
+              sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+            }
+          }}
+          className="block w-full h-full relative"
+        >
           <Image
             src={listing.images[0]}
             alt={listing.title}
@@ -367,7 +375,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
       <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
         <div>
           {/* Title */}
-          <Link href={`/listing/${listing.id}`}>
+          <Link 
+            href={`/listing/${listing.id}`}
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+              }
+            }}
+          >
             <h2 className="font-bold text-[#263445] text-sm sm:text-base leading-snug group-hover:text-[#073B70] transition-colors line-clamp-2">
               {listing.title}
             </h2>

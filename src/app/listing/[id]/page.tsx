@@ -92,7 +92,6 @@ export default function ListingDetailPage() {
   const [likesCount, setLikesCount] = useState(listing.likesCount);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [showContact, setShowContact] = useState(false);
-  const [isEscrowModalOpen, setIsEscrowModalOpen] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
 
   // Mobile touch swipe & double-tap to like state for photo gallery
@@ -343,13 +342,20 @@ export default function ListingDetailPage() {
         
         {/* Back navigation */}
         <div className="mb-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#073B70] hover:underline"
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push('/');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#073B70] hover:underline cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to listings in {listing.city}</span>
-          </Link>
+          </button>
         </div>
 
         {/* 2-Column Main Layout */}
@@ -1012,21 +1018,7 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
 
-                <button
-                  onClick={() => {
-                    if (!user) {
-                      openAuthModal();
-                      return;
-                    }
-                    setIsEscrowModalOpen(true);
-                  }}
-                  className="w-full py-3.5 rounded-xl bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] font-black text-sm shadow-md transition transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Handshake className="w-4 h-4 text-[#073B70]" />
-                  <span>Mark Deal Confirmed with Poster</span>
-                </button>
-
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-300">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-300 pt-1">
                   <Check className="w-3.5 h-3.5 text-[#1E9E5A]" />
                   <span>Pay service charge directly upon viewing</span>
                 </div>
@@ -1138,87 +1130,8 @@ export default function ListingDetailPage() {
               <span>Contact</span>
             </button>
           )}
-
-          {/* Confirm Deal Button */}
-          <button
-            onClick={() => {
-              if (!user) {
-                openAuthModal();
-                return;
-              }
-              setIsEscrowModalOpen(true);
-            }}
-            className="px-3 sm:px-3.5 py-2 rounded-xl bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] text-xs font-black shadow-xs flex items-center gap-1 transition active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <Handshake className="w-3.5 h-3.5 text-[#073B70] shrink-0" />
-            <span className="hidden sm:inline">Confirm Deal</span>
-            <span className="sm:hidden">Deal</span>
-          </button>
         </div>
       </div>
-
-      {/* DIRECT DEAL CONFIRMATION MODAL */}
-      {isEscrowModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative w-full max-w-md bg-white rounded-3xl border border-[#DDE3EA] shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in-95 max-h-[92vh] overflow-y-auto my-auto">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-8 h-8 rounded-full bg-[#FF8500]/15 text-[#FF8500] flex items-center justify-center">
-                <Handshake className="w-4 h-4" />
-              </span>
-              <h3 className="text-lg font-black text-[#073B70]">
-                Confirm Direct Deal
-              </h3>
-            </div>
-            <p className="text-xs text-gray-500">
-              Record agreement &amp; direct service charge settlement for <strong>{listing.title}</strong>.
-            </p>
-
-            <div className="my-5 p-4 bg-[#F2F5F9] rounded-2xl border border-[#DDE3EA] space-y-2">
-              <div className="flex justify-between text-xs font-semibold text-[#263445]">
-                <span>Agreed Service Charge:</span>
-                <span className="font-black text-[#073B70]">{formatPrice(listing.commissionAmount, listing.city)}</span>
-              </div>
-              <div className="flex justify-between text-xs font-semibold text-[#1E9E5A]">
-                <span>Settlement Status:</span>
-                <span>Direct to {listing.posterType === 'agency' ? 'Agency [A]' : 'Person [P]'}</span>
-              </div>
-              <div className="flex justify-between text-[11px] text-gray-400">
-                <span>Platform Holding:</span>
-                <span>Rs. 0 (Mediator Model)</span>
-              </div>
-            </div>
-
-            {/* Direct Settlement Options */}
-            <div className="space-y-2">
-              {[
-                { name: 'Direct Cash / Handover', badge: 'Paid in person to poster' },
-                { name: 'Direct eSewa / Bank QR', badge: 'Paid directly to poster QR' },
-                { name: 'Direct Card / Mobile Banking', badge: 'Paid directly to poster account' },
-              ].map((p) => (
-                <button
-                  key={p.name}
-                  onClick={() => {
-                    alert(`Deal confirmed! ${formatPrice(listing.commissionAmount, listing.city)} service charge recorded under confirmed bookings with ${listing.posterName}.`);
-                    setIsEscrowModalOpen(false);
-                    router.push('/dashboard');
-                  }}
-                  className="w-full p-3.5 rounded-2xl border bg-white border-[#DDE3EA] hover:border-[#073B70] text-[#263445] text-left flex items-center justify-between text-xs font-bold transition cursor-pointer"
-                >
-                  <span>{p.name}</span>
-                  <span className="text-[10px] text-gray-400 font-normal">{p.badge}</span>
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={() => setIsEscrowModalOpen(false)}
-              className="w-full mt-4 text-center text-xs text-gray-400 hover:text-gray-600"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* REPORT LISTING MODAL */}
       {isReportModalOpen && (

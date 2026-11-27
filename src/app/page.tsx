@@ -102,6 +102,23 @@ export default function HomePage() {
     fetchLivePosts();
   }, []);
 
+  // Restore scroll position when returning from detail page
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedScroll = sessionStorage.getItem('roomandjob_feed_scroll_pos');
+      if (savedScroll && allListings.length > 0) {
+        const scrollY = parseInt(savedScroll, 10);
+        if (!isNaN(scrollY) && scrollY > 0) {
+          const timer = setTimeout(() => {
+            window.scrollTo({ top: scrollY, behavior: 'instant' });
+            sessionStorage.removeItem('roomandjob_feed_scroll_pos');
+          }, 60);
+          return () => clearTimeout(timer);
+        }
+      }
+    }
+  }, [allListings]);
+
   // Handle tab switching & smooth scrolling:
   // - "all" (Home): shows hero banner and scrolls to the very top with hero banner
   // - "room", "job", "thought": scrolls directly to the available listings top
