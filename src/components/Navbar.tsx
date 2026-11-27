@@ -155,7 +155,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [isAnyMenuOpen]);
 
   const selectedCountryObj = COUNTRIES.find((c) => c.name === currentCountry) || COUNTRIES[0];
-  const shouldShowNavbar = isNavbarVisible && !isSearchActive;
+  const shouldShowNavbar = isNavbarVisible && !isSearchActive && !isSearchMode;
 
   const handlePostClick = () => {
     if (!user) {

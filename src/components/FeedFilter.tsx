@@ -48,6 +48,8 @@ interface FeedFilterProps {
   isSearchActive?: boolean;
   onSearchActiveChange?: (active: boolean) => void;
   onSearchSubmit?: (query: string) => void;
+  isSearchMode?: boolean;
+  onBackToDefaultFeed?: () => void;
   listings?: Listing[];
 }
 
@@ -78,11 +80,49 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   isSearchActive: controlledSearchActive,
   onSearchActiveChange,
   onSearchSubmit,
+  isSearchMode = false,
+  onBackToDefaultFeed,
   listings = [],
 }) => {
   const [internalSearchActive, setInternalSearchActive] = useState(false);
   const isSearchActive = controlledSearchActive !== undefined ? controlledSearchActive : internalSearchActive;
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  
+  // Facebook-Style Scroll Auto-Hide for Search Bar when replacing navbar
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    let ticking = false;
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY;
+          const delta = currentScrollY - lastScrollYRef.current;
+
+          if (currentScrollY <= 60) {
+            setIsHeaderVisible(true);
+          } else {
+            if (delta > 8) {
+              // Scrolling down -> hide search bar
+              setIsHeaderVisible(false);
+            } else if (delta < -8) {
+              // Scrolling up -> show search bar
+              setIsHeaderVisible(true);
+            }
+          }
+
+          lastScrollYRef.current = currentScrollY;
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -243,23 +283,26 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               <ArrowLeft className="w-5 h-5" />
             </button>
 
-            {/* Top-Docked Search Input */}
-            <div className="flex-1 relative flex items-center bg-[#F2F5F9] rounded-2xl border border-gray-300 focus-within:border-[#073B70] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#073B70]/10 transition shadow-2xs">
+            {/* Top-Docked Search Input Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (searchQuery.trim()) {
+                  addRecentSearch(searchQuery);
+                }
+                closeSearch();
+                onSearchSubmit?.(searchQuery);
+              }}
+              className="flex-1 relative flex items-center bg-[#F2F5F9] rounded-2xl border border-gray-300 focus-within:border-[#073B70] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#073B70]/10 transition shadow-2xs"
+            >
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <input
                 ref={activeInputRef}
-                type="text"
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    if (searchQuery.trim()) {
-                      addRecentSearch(searchQuery);
-                    }
-                    closeSearch();
-                    onSearchSubmit?.(searchQuery);
-                  }
-                }}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
                 className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
                 autoFocus
@@ -274,7 +317,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
-            </div>
+            </form>
 
             {/* City selector attached in pinned bar */}
             <div className="relative inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 px-2 sm:px-2.5 h-9 rounded-xl transition cursor-pointer shrink-0">
@@ -604,35 +647,72 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
       )}
 
       {/* =========================================================================
-          3. INLINE FEED SEARCH & FILTER BAR (Standard Page Flow)
+          3. INLINE / TOP STICKY SEARCH & FILTER BAR (Replaces Navbar when searching)
          ========================================================================= */}
-      <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2.5 sm:p-3 shadow-xs mb-4 space-y-2.5">
+      <div className={`transition-transform duration-300 ease-in-out ${
+        isSearchMode 
+          ? `sticky top-0 z-40 bg-white border-b border-[#DDE3EA] shadow-xs pt-2 pb-2 -mx-3 sm:-mx-6 lg:-mx-8 px-3 sm:px-6 lg:px-8 space-y-2 mb-4 ${
+              isHeaderVisible ? 'translate-y-0' : '-translate-y-full shadow-none pointer-events-none'
+            }`
+          : 'bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2.5 sm:p-3 shadow-xs mb-4 space-y-2.5'
+      }`}>
         
         {/* ATTACHED UNIFIED SEARCH & FILTER BAR */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1 sm:p-1.5 gap-1.5 focus-within:border-[#073B70] transition shadow-2xs">
           
-          {/* 1. Free-Text Search Input (Tapping opens active mode) */}
-          <div className="relative flex-1 flex items-center min-w-0">
+          {/* Google-style Back Arrow Button (Appears during search to return to default feed) */}
+          {isSearchMode && onBackToDefaultFeed && (
+            <button
+              type="button"
+              onClick={onBackToDefaultFeed}
+              className="p-1.5 -ml-0.5 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] transition shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
+              title="Back to default feed"
+              aria-label="Back to default feed"
+            >
+              <ArrowLeft className="w-5 h-5 text-[#073B70]" />
+            </button>
+          )}
+
+          {/* 1. Free-Text Search Input Form (Tapping opens active drawer, Enter or Mobile Search executes) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (searchQuery.trim()) {
+                addRecentSearch(searchQuery);
+              }
+              closeSearch();
+              onSearchSubmit?.(searchQuery);
+            }}
+            className="relative flex-1 flex items-center min-w-0"
+          >
             <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
             <input
-              type="text"
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (searchQuery.trim()) {
-                    addRecentSearch(searchQuery);
-                  }
-                  closeSearch();
-                  onSearchSubmit?.(searchQuery);
-                }
-              }}
               onFocus={openSearch}
               onClick={openSearch}
               placeholder="Search tole, area, title (e.g. Baneshwor, कोठा)..."
-              className="w-full pl-9 pr-2 py-1.5 sm:py-2 bg-transparent text-xs sm:text-sm font-medium text-[#263445] outline-none placeholder-gray-400 cursor-text"
+              className="w-full pl-9 pr-7 py-1.5 sm:py-2 bg-transparent text-xs sm:text-sm font-medium text-[#263445] outline-none placeholder-gray-400 cursor-text"
             />
-          </div>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchChange('');
+                  if (isSearchMode && onBackToDefaultFeed) {
+                    onBackToDefaultFeed();
+                  }
+                }}
+                className="absolute right-2 p-1 text-gray-400 hover:text-gray-600 transition cursor-pointer"
+                title="Clear search text"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </form>
 
           {/* Action Controls Group: Seamlessly Aligned */}
           <div className="flex items-center gap-1.5 border-t sm:border-t-0 sm:border-l border-gray-100 pt-1.5 sm:pt-0 sm:pl-2 w-full sm:w-auto">
@@ -694,6 +774,23 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />
               <span className="hidden xs:inline">Verified</span>
               {verifiedOnly && <Check className="w-3 h-3 shrink-0" />}
+            </button>
+
+            {/* 5. Mobile Search Button (Dedicated Search button for mobile touch) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (searchQuery.trim()) {
+                  addRecentSearch(searchQuery);
+                }
+                closeSearch();
+                onSearchSubmit?.(searchQuery);
+              }}
+              className="sm:hidden px-2.5 h-8 rounded-xl bg-[#073B70] text-white text-xs font-bold transition flex items-center justify-center shrink-0 shadow-2xs active:scale-95 cursor-pointer"
+              title="Search"
+              aria-label="Search"
+            >
+              <Search className="w-3.5 h-3.5 text-white" />
             </button>
           </div>
 

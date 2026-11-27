@@ -270,11 +270,56 @@ export default function HomePage() {
 
   // Search Results Mode is active whenever user commits a search keyword
   const isSearchMode = Boolean(searchQuery.trim());
+  const originScrollPosRef = React.useRef<number>(0);
+
+  // Track start of search so Back button restores exact origin scroll position (like Google)
+  const handleSearchChange = (q: string) => {
+    if (!searchQuery.trim() && q.trim()) {
+      originScrollPosRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('roomandjob_search_origin_scroll', window.scrollY.toString());
+      }
+    }
+    setSearchQuery(q);
+  };
 
   const handleSearchSubmit = (_query?: string) => {
+    if (originScrollPosRef.current === 0 && typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('roomandjob_search_origin_scroll');
+      if (!saved) {
+        sessionStorage.setItem('roomandjob_search_origin_scroll', window.scrollY.toString());
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.history.pushState({ isSearchMode: true }, '');
+    }
     // Scroll directly to the top so the search bar docks and search results take 100% full screen
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Google-style Back Action: dismisses search, restores default feed & previous scroll position
+  const handleBackToDefaultFeed = () => {
+    setSearchQuery('');
+    setSelectedCategory('');
+    setVerifiedOnly(false);
+    setIsSearchActive(false);
+
+    const originY = originScrollPosRef.current || (typeof window !== 'undefined' ? parseInt(sessionStorage.getItem('roomandjob_search_origin_scroll') || '0', 10) : 0);
+    setTimeout(() => {
+      window.scrollTo({ top: originY, behavior: 'smooth' });
+    }, 40);
+  };
+
+  // Support mobile hardware & browser Back button to return to default feed
+  useEffect(() => {
+    const handlePopState = () => {
+      if (searchQuery.trim()) {
+        handleBackToDefaultFeed();
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [searchQuery]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
@@ -316,21 +361,14 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* ATTACHED UNIFIED SEARCH & FILTER BAR - STICKY AT TOP IN SEARCH MODE */}
-        <div 
-          id="listings-feed" 
-          className={`scroll-mt-4 z-30 transition-all ${
-            isSearchMode 
-              ? 'sticky top-0 bg-[#F2F5F9]/95 backdrop-blur-md pt-2 pb-1 -mx-3 sm:-mx-6 lg:-mx-8 px-3 sm:px-6 lg:px-8' 
-              : ''
-          }`}
-        >
+        {/* ATTACHED UNIFIED SEARCH & FILTER BAR (Replaces Navbar at top in Search Mode) */}
+        <div id="listings-feed" className="scroll-mt-4">
           <FeedFilter
             currentCountry={currentCountry}
             selectedCity={selectedCity}
             onCityChange={setSelectedCity}
             searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onSearchChange={handleSearchChange}
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
             commissionFilter={commissionFilter}
@@ -341,6 +379,8 @@ export default function HomePage() {
             isSearchActive={isSearchActive}
             onSearchActiveChange={setIsSearchActive}
             onSearchSubmit={handleSearchSubmit}
+            isSearchMode={isSearchMode}
+            onBackToDefaultFeed={handleBackToDefaultFeed}
             listings={filteredListings}
           />
         </div>
@@ -357,7 +397,7 @@ export default function HomePage() {
                 <span>&ldquo;{searchQuery}&rdquo;</span>
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={handleBackToDefaultFeed}
                   className="hover:bg-white/20 p-0.5 rounded-full transition cursor-pointer"
                   title="Clear search query"
                   aria-label="Clear search query"
@@ -372,14 +412,10 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('');
-                setVerifiedOnly(false);
-              }}
+              onClick={handleBackToDefaultFeed}
               className="text-xs font-bold text-[#073B70] hover:text-red-600 transition flex items-center gap-1 cursor-pointer"
             >
-              <span>Clear Search</span>
+              <span>Back to Default Feed</span>
             </button>
           </div>
         )}
