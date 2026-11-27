@@ -18,7 +18,8 @@ import {
   Home,
   Briefcase,
   Sparkles,
-  ExternalLink
+  ExternalLink,
+  Clock
 } from 'lucide-react';
 import { CITIES_BY_COUNTRY, STARTER_AREAS } from '@/data/starterAreas';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
@@ -79,6 +80,49 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
 }) => {
   const [internalSearchActive, setInternalSearchActive] = useState(false);
   const isSearchActive = controlledSearchActive !== undefined ? controlledSearchActive : internalSearchActive;
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  // Load recent searches from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('roomandjob_recent_searches');
+        if (saved) {
+          setRecentSearches(JSON.parse(saved));
+        }
+      } catch (e) {}
+    }
+  }, []);
+
+  const addRecentSearch = (term: string) => {
+    if (!term || !term.trim()) return;
+    const clean = term.trim();
+    setRecentSearches((prev) => {
+      const filtered = prev.filter((s) => s.toLowerCase() !== clean.toLowerCase());
+      const updated = [clean, ...filtered].slice(0, 8);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('roomandjob_recent_searches', JSON.stringify(updated));
+      }
+      return updated;
+    });
+  };
+
+  const removeRecentSearch = (term: string) => {
+    setRecentSearches((prev) => {
+      const updated = prev.filter((s) => s !== term);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('roomandjob_recent_searches', JSON.stringify(updated));
+      }
+      return updated;
+    });
+  };
+
+  const clearAllRecentSearches = () => {
+    setRecentSearches([]);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('roomandjob_recent_searches');
+    }
+  };
 
   const activeInputRef = useRef<HTMLInputElement>(null);
 
@@ -205,6 +249,11 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) {
+                    addRecentSearch(searchQuery);
+                  }
+                }}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
                 className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
                 autoFocus
@@ -285,6 +334,59 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
             {/* Scrollable Content Body */}
             <div className="p-3 sm:p-4 overflow-y-auto space-y-4 flex-1">
               
+              {/* RECENT SEARCHES & NO SEARCHES SECTION */}
+              <div className="space-y-1.5 pb-2 border-b border-gray-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#073B70]" />
+                    <span>Recent Searches</span>
+                  </span>
+                  {recentSearches.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAllRecentSearches}
+                      className="text-[11px] font-semibold text-gray-400 hover:text-red-600 transition cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+
+                {recentSearches.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {recentSearches.map((term) => (
+                      <div
+                        key={term}
+                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 border border-gray-200 text-xs font-semibold text-[#073B70] transition group cursor-pointer"
+                        onClick={() => {
+                          onSearchChange(term);
+                          addRecentSearch(term);
+                        }}
+                      >
+                        <Clock className="w-3 h-3 text-gray-400 group-hover:text-[#073B70]" />
+                        <span>{term}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeRecentSearch(term);
+                          }}
+                          className="p-0.5 rounded-full hover:bg-gray-300 text-gray-400 hover:text-gray-700 transition"
+                          title="Remove search"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-2.5 px-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2 text-xs text-gray-400">
+                    <Clock className="w-3.5 h-3.5 text-gray-300 shrink-0" />
+                    <span>No recent searches yet • Your search history will appear here</span>
+                  </div>
+                )}
+              </div>
+
               {/* AREA MATCH SUGGESTIONS CHIPS */}
               {matchingAreas.length > 0 && (
                 <div className="space-y-1.5">
@@ -298,6 +400,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                         type="button"
                         onClick={() => {
                           onSearchChange(area.nameEn);
+                          addRecentSearch(area.nameEn);
                           if (selectedCity === 'All Cities' && area.city) {
                             onCityChange(area.city);
                           }
@@ -325,7 +428,10 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                         <button
                           key={`${area.city}-${area.nameEn}`}
                           type="button"
-                          onClick={() => onSearchChange(area.nameEn)}
+                          onClick={() => {
+                            onSearchChange(area.nameEn);
+                            addRecentSearch(area.nameEn);
+                          }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 text-[#263445] border border-gray-200 text-xs font-bold transition cursor-pointer"
                         >
                           <MapPin className="w-3 h-3 text-[#FF8500]" />
@@ -354,6 +460,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                               closeSearch();
                             } else {
                               onSearchChange(tag);
+                              addRecentSearch(tag);
                             }
                           }}
                           className="px-2.5 py-1 rounded-xl bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition cursor-pointer"
@@ -398,6 +505,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                             sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
                             sessionStorage.setItem('roomandjob_last_listing_id', item.id);
                           }
+                          addRecentSearch(item.title);
                           closeSearch();
                         }}
                         className="p-2.5 sm:p-3 rounded-2xl hover:bg-[#F2F5F9] transition flex items-center justify-between gap-3 group cursor-pointer"
@@ -463,7 +571,12 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               </span>
               <button
                 type="button"
-                onClick={closeSearch}
+                onClick={() => {
+                  if (searchQuery.trim()) {
+                    addRecentSearch(searchQuery);
+                  }
+                  closeSearch();
+                }}
                 className="px-4 py-1.5 rounded-xl bg-[#073B70] text-white font-bold hover:bg-[#052A50] transition shadow-2xs"
               >
                 Apply to Feed
