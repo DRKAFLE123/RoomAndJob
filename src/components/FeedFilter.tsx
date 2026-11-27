@@ -12,6 +12,7 @@ import {
   Check, 
   ChevronDown,
   Coins,
+  ArrowLeft,
   X,
   Store,
   Home,
@@ -327,8 +328,28 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
         }`}>
           <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3">
             
+            {/* Back button to cleanly exit search mode or close drawer */}
+            <button
+              type="button"
+              onClick={() => {
+                if (isSearchMode && onBackToDefaultFeed) {
+                  onBackToDefaultFeed();
+                } else {
+                  closeSearch();
+                }
+              }}
+              className="p-2 -ml-1 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] transition shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
+              title="Back to default feed"
+              aria-label="Back to default feed"
+            >
+              <ArrowLeft className="w-5 h-5 text-[#073B70]" />
+            </button>
+
             {/* Top-Docked Search Input Form */}
             <form
+              onClick={() => {
+                if (!isSearchActive) openSearch();
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (searchQuery.trim()) {
@@ -337,7 +358,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 closeSearch();
                 onSearchSubmit?.(searchQuery);
               }}
-              className="flex-1 relative flex items-center bg-[#F2F5F9] rounded-2xl border border-gray-300 focus-within:border-[#073B70] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#073B70]/10 transition shadow-2xs"
+              className="flex-1 relative flex items-center bg-[#F2F5F9] rounded-2xl border border-gray-300 focus-within:border-[#073B70] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#073B70]/10 transition shadow-2xs cursor-text"
             >
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <input
@@ -349,14 +370,15 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 onFocus={() => {
                   if (!isSearchActive) openSearch();
                 }}
+                onClick={() => {
+                  if (!isSearchActive) openSearch();
+                }}
                 onChange={(e) => {
                   onSearchChange(e.target.value);
-                  if (!e.target.value && isSearchMode && onBackToDefaultFeed) {
-                    onBackToDefaultFeed();
-                  }
+                  if (!isSearchActive) openSearch();
                 }}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
-                className="w-full pl-10 pr-3 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
+                className="w-full pl-10 pr-3 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400 cursor-text"
               />
             </form>
 
