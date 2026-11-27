@@ -29,7 +29,7 @@ interface AuthContextType {
   openAuthModal: (redirectAfterLogin?: string) => void;
   closeAuthModal: () => void;
   sendOtp: (phone: string) => Promise<{ success: boolean; devCode?: string; isExistingUser?: boolean; userName?: string; error?: string }>;
-  verifyOtp: (phone: string, code: string, name?: string, posterRole?: 'person' | 'agency', college?: string) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
+  verifyOtp: (phone: string, code: string, name?: string, posterRole?: 'person' | 'agency', college?: string, isFirebaseVerified?: boolean) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
   updateUser: (data: Partial<AuthUser>) => void;
   logout: () => Promise<void>;
   pendingRedirect?: string;
@@ -153,13 +153,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     code: string, 
     name?: string, 
     posterRole?: 'person' | 'agency', 
-    college?: string
+    college?: string,
+    isFirebaseVerified?: boolean
   ) => {
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, name, college }),
+        body: JSON.stringify({ phone, code, name, college, isFirebaseVerified }),
       });
       const data = await res.json();
       if (!res.ok) {

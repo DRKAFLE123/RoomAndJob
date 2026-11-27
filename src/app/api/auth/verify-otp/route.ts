@@ -4,38 +4,40 @@ import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const { phone, code, name, college } = await req.json();
+    const { phone, code, name, college, isFirebaseVerified } = await req.json();
 
-    if (!phone || !code) {
+    if (!phone || (!code && !isFirebaseVerified)) {
       return NextResponse.json({ error: 'Phone and 6-digit OTP code are required' }, { status: 400 });
     }
 
     const cleanPhone = phone.trim().replace(/\s+/g, '');
-    const cleanCode = code.trim();
+    const cleanCode = code ? code.trim() : '';
 
-    // Verify OTP: check DB or allow devCode in development
-    let isValidOtp = false;
+    // Verify OTP: either Firebase verified or DB OTP verification
+    let isValidOtp = Boolean(isFirebaseVerified);
 
-    try {
-      const record = await prisma.otpVerification.findFirst({
-        where: {
-          phone: cleanPhone,
-          code: cleanCode,
-          expiresAt: { gt: new Date() },
-          verified: false,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      if (record) {
-        isValidOtp = true;
-        await prisma.otpVerification.update({
-          where: { id: record.id },
-          data: { verified: true },
+    if (!isValidOtp) {
+      try {
+        const record = await prisma.otpVerification.findFirst({
+          where: {
+            phone: cleanPhone,
+            code: cleanCode,
+            expiresAt: { gt: new Date() },
+            verified: false,
+          },
+          orderBy: { createdAt: 'desc' },
         });
+
+        if (record) {
+          isValidOtp = true;
+          await prisma.otpVerification.update({
+            where: { id: record.id },
+            data: { verified: true },
+          });
+        }
+      } catch (dbErr) {
+        console.warn('[DB OTP Verify Warning]', dbErr);
       }
-    } catch (dbErr) {
-      console.warn('[DB OTP Verify Warning]', dbErr);
     }
 
     // Fallback: If dev mock mode and 6-digit code provided

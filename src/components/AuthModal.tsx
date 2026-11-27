@@ -12,9 +12,12 @@ import {
   AlertCircle,
   User,
   Building2,
-  Save
+  Save,
+  Loader2
 } from 'lucide-react';
 import { Logo } from './Logo';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export const AuthModal: React.FC = () => {
   const { isAuthModalOpen, closeAuthModal, sendOtp, verifyOtp } = useAuth();
@@ -33,6 +36,22 @@ export const AuthModal: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
+
+  // Firebase Phone Auth confirmation result
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [isFirebaseMode, setIsFirebaseMode] = useState(false);
+
+  // Cleanup reCAPTCHA on unmount
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && (window as any).recaptchaVerifier) {
+        try {
+          (window as any).recaptchaVerifier.clear();
+          (window as any).recaptchaVerifier = null;
+        } catch (e) {}
+      }
+    };
+  }, []);
 
   // Load remembered phone number on mount or when modal opens
   useEffect(() => {
@@ -73,33 +92,68 @@ export const AuthModal: React.FC = () => {
     }
 
     setIsLoading(true);
-    const result = await sendOtp(fullPhone);
-    setIsLoading(false);
 
-    if (result.success) {
-      // Remember or forget phone number according to user preference
-      if (typeof window !== 'undefined') {
-        if (rememberNumber) {
-          localStorage.setItem('roomandjob_remembered_phone', fullPhone);
-          localStorage.setItem('roomandjob_remember_choice', 'true');
-        } else {
-          localStorage.removeItem('roomandjob_remembered_phone');
-          localStorage.setItem('roomandjob_remember_choice', 'false');
+    // Save remember preference
+    if (typeof window !== 'undefined') {
+      if (rememberNumber) {
+        localStorage.setItem('roomandjob_remembered_phone', fullPhone);
+        localStorage.setItem('roomandjob_remember_choice', 'true');
+      } else {
+        localStorage.removeItem('roomandjob_remembered_phone');
+        localStorage.setItem('roomandjob_remember_choice', 'false');
+      }
+    }
+
+    // 1. Check account existence via backend
+    const checkResult = await sendOtp(fullPhone);
+    setIsExistingUser(Boolean(checkResult.isExistingUser));
+    if (checkResult.userName) {
+      setExistingUserName(checkResult.userName);
+    }
+
+    // 2. Try Firebase Free Phone Auth (10,000 real free SMS/mo)
+    try {
+      if (typeof window !== 'undefined' && auth) {
+        // Initialize invisible reCAPTCHA verifier
+        if ((window as any).recaptchaVerifier) {
+          try {
+            (window as any).recaptchaVerifier.clear();
+          } catch (e) {}
         }
-      }
 
-      setIsExistingUser(Boolean(result.isExistingUser));
-      if (result.userName) {
-        setExistingUserName(result.userName);
-      }
+        const appVerifier = new RecaptchaVerifier(auth, 'firebase-recaptcha-container', {
+          size: 'invisible',
+          callback: () => {
+            // reCAPTCHA solved automatically
+          },
+          'expired-callback': () => {
+            setError('Verification expired. Please try sending OTP again.');
+          },
+        });
 
-      if (result.devCode) {
-        setDevCodeHint(result.devCode);
-        setOtpCode(result.devCode); // Auto-fill in dev mode for fastest testing
+        (window as any).recaptchaVerifier = appVerifier;
+
+        const confirmation = await signInWithPhoneNumber(auth, fullPhone, appVerifier);
+        setConfirmationResult(confirmation);
+        setIsFirebaseMode(true);
+        setIsLoading(false);
+        setStep('otp');
+        return;
+      }
+    } catch (fbErr: any) {
+      console.warn('Firebase Phone Auth notice, using platform SMS/dev fallback:', fbErr);
+    }
+
+    // 3. Fallback to platform SMS or dev mock code
+    setIsLoading(false);
+    if (checkResult.success) {
+      if (checkResult.devCode) {
+        setDevCodeHint(checkResult.devCode);
+        setOtpCode(checkResult.devCode);
       }
       setStep('otp');
     } else {
-      setError(result.error || 'Could not send verification code');
+      setError(checkResult.error || 'Could not send verification code');
     }
   };
 
@@ -112,6 +166,36 @@ export const AuthModal: React.FC = () => {
     }
 
     setIsLoading(true);
+
+    // If Firebase Phone Auth was used, confirm code with Firebase first
+    if (isFirebaseMode && confirmationResult) {
+      try {
+        await confirmationResult.confirm(otpCode);
+        // Firebase verified code successfully! Now create/find session in Neon DB
+        const result = await verifyOtp(
+          fullPhone, 
+          otpCode, 
+          fullName || (isExistingUser ? existingUserName : undefined),
+          posterRole,
+          undefined,
+          true // isFirebaseVerified: true
+        );
+        setIsLoading(false);
+
+        if (!result.success) {
+          setError(result.error || 'Login session creation failed');
+        } else {
+          closeAuthModal();
+        }
+        return;
+      } catch (fbConfirmErr: any) {
+        setIsLoading(false);
+        setError('Invalid or expired 6-digit code. Please check your SMS and try again.');
+        return;
+      }
+    }
+
+    // Standard platform verify
     const result = await verifyOtp(
       fullPhone, 
       otpCode, 
@@ -123,10 +207,7 @@ export const AuthModal: React.FC = () => {
     if (!result.success) {
       setError(result.error || 'Verification failed');
     } else {
-      // If remember is checked, confirm persistence
-      if (typeof window !== 'undefined' && rememberNumber) {
-        localStorage.setItem('roomandjob_remembered_phone', fullPhone);
-      }
+      closeAuthModal();
     }
   };
 
@@ -376,6 +457,9 @@ export const AuthModal: React.FC = () => {
             </button>
           </form>
         )}
+
+        {/* Invisible Firebase Recaptcha Container */}
+        <div id="firebase-recaptcha-container"></div>
 
         {/* Security Assurance */}
         <div className="mt-6 pt-4 border-t border-[#F2F5F9] flex items-center justify-center gap-2 text-[11px] text-gray-400">
