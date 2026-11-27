@@ -19,7 +19,9 @@ import {
   Briefcase,
   Sparkles,
   ExternalLink,
-  Clock
+  Clock,
+  TrendingUp,
+  Flame
 } from 'lucide-react';
 import { CITIES_BY_COUNTRY, STARTER_AREAS } from '@/data/starterAreas';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
@@ -61,6 +63,44 @@ const THOUGHT_CATEGORIES = [
   'Scam Alert',
   'Community Discussion',
 ];
+
+const TRENDING_SEARCHES_BY_COUNTRY: Record<string, string[]> = {
+  Nepal: [
+    'Single Room',
+    '1BHK Flat',
+    '2BHK Flat',
+    'Commercial Shutter',
+    'Barista & Cook',
+    'Office Assistant',
+    '0% Service Charge',
+    'Delivery Rider'
+  ],
+  India: [
+    '1BHK Flat',
+    '2BHK Apartment',
+    'PG for Students',
+    'Commercial Shop',
+    'Cook / Maid',
+    'Back Office Executive',
+    '0% Brokerage'
+  ],
+  'South Korea': [
+    'One Room (원룸)',
+    'Two Room (투룸)',
+    'Goshiwon (고시원)',
+    'Restaurant Staff (주방보조)',
+    'Factory Worker (생산직)',
+    'Convenience Store'
+  ],
+  Japan: [
+    '1K / 1DK Apartment',
+    'Sharehouse',
+    'Convenience Store (コンビニ)',
+    'Restaurant / Kitchen Staff',
+    'Hotel Housekeeping',
+    'Office Clerk'
+  ]
+};
 
 export const FeedFilter: React.FC<FeedFilterProps> = ({
   currentCountry,
@@ -272,11 +312,13 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
     ).slice(0, 6);
   }, [currentCountry, selectedCity]);
 
+  // Google-style Trending Searches for the right sidebar
+  const trendingSearches = useMemo(() => {
+    return TRENDING_SEARCHES_BY_COUNTRY[currentCountry] || TRENDING_SEARCHES_BY_COUNTRY['Nepal'];
+  }, [currentCountry]);
+
   return (
     <>
-      {/* =========================================================================
-          1. ACTIVE TOP-PINNED SEARCH BAR (Shown when Search is Active)
-         ========================================================================= */}
       {/* =========================================================================
           1. SLEEK TOP-PINNED SEARCH BAR (Active while typing OR during search mode)
          ========================================================================= */}
@@ -318,7 +360,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <input
                 ref={activeInputRef}
-                type="search"
+                type="text"
                 inputMode="search"
                 enterKeyHint="search"
                 value={searchQuery}
@@ -327,7 +369,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 }}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
-                className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
+                className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
               />
               {searchQuery && (
                 <button
@@ -434,7 +476,11 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
             {/* Drawer Header */}
             <div className="p-3 sm:p-4 border-b border-[#F2F5F9] flex items-center justify-between gap-2 bg-[#F8FAFC]">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#FF8500]" />
+                {searchQuery.trim() ? (
+                  <Search className="w-4 h-4 text-[#073B70]" />
+                ) : (
+                  <Flame className="w-4 h-4 text-[#FF8500]" />
+                )}
                 <span className="text-xs sm:text-sm font-black text-[#073B70]">
                   {searchQuery.trim() 
                     ? `Live Results for "${searchQuery}"` 
@@ -446,129 +492,289 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               </span>
             </div>
 
-            {/* Scrollable Content Body */}
-            <div className="p-3 sm:p-4 overflow-y-auto space-y-4 flex-1">
-              
-              {/* RECENT SEARCHES & NO SEARCHES SECTION */}
-              <div className="space-y-1.5 pb-2 border-b border-gray-100">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#073B70]" />
-                    <span>Recent Searches</span>
-                  </span>
+            {/* Scrollable Content Body with 2-Column Responsive Layout */}
+            <div className="p-3 sm:p-5 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-7 items-start">
+                
+                {/* =========================================================================
+                    LEFT PRIMARY COLUMN (md:col-span-7 lg:col-span-8):
+                    Search Findings & Realtime Previews
+                   ========================================================================= */}
+                <div className="md:col-span-7 lg:col-span-8 space-y-4">
+                  
+                  {/* USER'S RECENT SEARCHES (Best UX Practice: Placed at Top-Left) */}
                   {recentSearches.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={clearAllRecentSearches}
-                      className="text-[11px] font-semibold text-gray-400 hover:text-red-600 transition cursor-pointer"
-                    >
-                      Clear All
-                    </button>
-                  )}
-                </div>
-
-                {recentSearches.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {recentSearches.map((term) => (
-                      <div
-                        key={term}
-                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 border border-gray-200 text-xs font-semibold text-[#073B70] transition group cursor-pointer"
-                        onClick={() => {
-                          onSearchChange(term);
-                          addRecentSearch(term);
-                          closeSearch();
-                          onSearchSubmit?.(term);
-                        }}
-                      >
-                        <Clock className="w-3 h-3 text-gray-400 group-hover:text-[#073B70]" />
-                        <span>{term}</span>
+                    <div className="space-y-1.5 p-3 rounded-2xl bg-[#F8FAFC] border border-gray-200/80">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-[#073B70]" />
+                          <span>Recent Searches</span>
+                        </span>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeRecentSearch(term);
-                          }}
-                          className="p-0.5 rounded-full hover:bg-gray-300 text-gray-400 hover:text-gray-700 transition"
-                          title="Remove search"
+                          onClick={clearAllRecentSearches}
+                          className="text-[11px] font-semibold text-gray-400 hover:text-red-600 transition cursor-pointer"
                         >
-                          <X className="w-3 h-3" />
+                          Clear All
                         </button>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-2.5 px-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2 text-xs text-gray-400">
-                    <Clock className="w-3.5 h-3.5 text-gray-300 shrink-0" />
-                    <span>No recent searches yet • Your search history will appear here</span>
-                  </div>
-                )}
-              </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {recentSearches.map((term) => (
+                          <div
+                            key={term}
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-white hover:bg-gray-100 border border-gray-200 text-xs font-semibold text-[#073B70] transition group cursor-pointer shadow-2xs"
+                            onClick={() => {
+                              onSearchChange(term);
+                              addRecentSearch(term);
+                              closeSearch();
+                              onSearchSubmit?.(term);
+                            }}
+                          >
+                            <Clock className="w-3 h-3 text-gray-400 group-hover:text-[#073B70]" />
+                            <span>{term}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeRecentSearch(term);
+                              }}
+                              className="p-0.5 rounded-full hover:bg-gray-200 text-gray-400 hover:text-gray-700 transition"
+                              title="Remove search"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* RECOMMENDED CATEGORIES ACCORDING TO TYPED KEYWORDS */}
+                  {searchQuery.trim() && recommendedCategories.length > 0 && (
+                    <div className="space-y-1.5 p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+                      <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">
+                        Recommended Categories for &ldquo;{searchQuery}&rdquo;
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {recommendedCategories.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              onCategoryChange(cat);
+                              onSearchChange(cat);
+                              addRecentSearch(cat);
+                              closeSearch();
+                              onSearchSubmit?.(cat);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer shadow-2xs"
+                          >
+                            <span>🏷️</span>
+                            <span>{cat}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-              {/* AREA MATCH SUGGESTIONS CHIPS */}
-              {matchingAreas.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                    Matching Neighborhoods &amp; Toles
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {matchingAreas.map((area) => (
-                      <button
-                        key={`${area.city}-${area.nameEn}`}
-                        type="button"
-                        onClick={() => {
-                          onSearchChange(area.nameEn);
-                          addRecentSearch(area.nameEn);
-                          if (selectedCity === 'All Cities' && area.city) {
-                            onCityChange(area.city);
-                          }
-                          closeSearch();
-                          onSearchSubmit?.(area.nameEn);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#073B70] border border-blue-200 text-xs font-bold transition active:scale-95 cursor-pointer"
-                      >
-                        <MapPin className="w-3 h-3 text-[#FF8500]" />
-                        <span>{area.nameEn}</span>
-                        <span className="text-[10px] text-gray-500">({area.city})</span>
-                      </button>
-                    ))}
+                  {/* AREA MATCH SUGGESTIONS CHIPS (When typing) */}
+                  {matchingAreas.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                        Matching Neighborhoods &amp; Toles
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {matchingAreas.map((area) => (
+                          <button
+                            key={`${area.city}-${area.nameEn}`}
+                            type="button"
+                            onClick={() => {
+                              onSearchChange(area.nameEn);
+                              addRecentSearch(area.nameEn);
+                              if (selectedCity === 'All Cities' && area.city) {
+                                onCityChange(area.city);
+                              }
+                              closeSearch();
+                              onSearchSubmit?.(area.nameEn);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#073B70] border border-blue-200 text-xs font-bold transition active:scale-95 cursor-pointer"
+                          >
+                            <MapPin className="w-3 h-3 text-[#FF8500]" />
+                            <span>{area.nameEn}</span>
+                            <span className="text-[10px] text-gray-500">({area.city})</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ZERO QUERY: POPULAR CATEGORY SHORTCUTS */}
+                  {!searchQuery.trim() && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                        Quick Category Searches
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Single Room', '1BHK Flat', '2BHK Flat', '0% Service Charge', 'Hospitality', 'Verified Only'].map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => {
+                              if (tag === '0% Service Charge') {
+                                onCommissionFilterChange('0');
+                                closeSearch();
+                                onSearchSubmit?.(tag);
+                              } else if (tag === 'Verified Only') {
+                                onVerifiedOnlyToggle();
+                                closeSearch();
+                                onSearchSubmit?.(tag);
+                              } else {
+                                onSearchChange(tag);
+                                addRecentSearch(tag);
+                                closeSearch();
+                                onSearchSubmit?.(tag);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-xl bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition cursor-pointer shadow-2xs"
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* LIVE MATCHING LISTINGS LIST */}
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                        {searchQuery.trim() ? 'Matching Listings Preview' : 'Latest Available Listings'}
+                      </span>
+                      <span className="text-[10px] font-semibold text-gray-400">
+                        Showing {liveMatchingListings.length} items
+                      </span>
+                    </div>
+
+                    {liveMatchingListings.length === 0 ? (
+                      <div className="p-8 text-center space-y-2 bg-[#F8FAFC] rounded-2xl border border-dashed border-gray-300">
+                        <Search className="w-8 h-8 text-gray-300 mx-auto" />
+                        <h4 className="text-sm font-bold text-[#073B70]">No listings found</h4>
+                        <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                          No matching properties or jobs found for &ldquo;{searchQuery}&rdquo; in {selectedCity}. Try checking spelling or searching a broader tole.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => onSearchChange('')}
+                          className="mt-2 px-3 py-1.5 rounded-xl bg-[#073B70] text-white text-xs font-bold transition shadow-2xs"
+                        >
+                          Clear Search Query
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+                        {liveMatchingListings.map((item) => (
+                          <Link
+                            key={item.id}
+                            href={`/listing/${item.id}`}
+                            onClick={() => {
+                              if (typeof window !== 'undefined') {
+                                sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                                sessionStorage.setItem('roomandjob_last_listing_id', item.id);
+                              }
+                              addRecentSearch(item.title);
+                              closeSearch();
+                            }}
+                            className="p-2.5 sm:p-3 rounded-2xl bg-white hover:bg-[#F2F5F9] border border-gray-100 hover:border-gray-200 transition flex items-center justify-between gap-3 group cursor-pointer shadow-2xs hover:shadow-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="relative w-12 h-12 rounded-xl bg-gray-100 overflow-hidden shrink-0 border border-gray-200">
+                                {item.images?.[0] ? (
+                                  <Image
+                                    src={item.images[0]}
+                                    alt={item.title}
+                                    fill
+                                    sizes="48px"
+                                    unoptimized={Boolean(item.images[0]?.startsWith('data:'))}
+                                    className="object-cover group-hover:scale-105 transition duration-200 pointer-events-none"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                    {item.type === 'room' ? <Home className="w-5 h-5" /> : <Briefcase className="w-5 h-5" />}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <h4 className="text-xs sm:text-sm font-bold text-[#263445] group-hover:text-[#073B70] transition-colors truncate">
+                                  {item.title}
+                                </h4>
+                                <div className="flex items-center gap-1 text-[11px] text-gray-500 mt-0.5 flex-wrap">
+                                  <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate max-w-[120px]">
+                                    <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
+                                    <span>{item.area}</span>
+                                  </span>
+                                  <span className="text-gray-300">•</span>
+                                  <span className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.2 rounded text-[10px]">
+                                    {item.category}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="text-xs sm:text-sm font-black text-[#073B70] block">
+                                {formatCurrencyPrice(item.price, item.city, item.country)}
+                              </span>
+                              <span className="text-[10px] text-gray-400 block font-medium">
+                                /{item.pricePeriod || 'month'}
+                              </span>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {/* RECOMMENDED CATEGORIES ACCORDING TO TYPED KEYWORDS */}
-              {searchQuery.trim() && recommendedCategories.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                    Recommended Categories for &ldquo;{searchQuery}&rdquo;
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {recommendedCategories.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          onCategoryChange(cat);
-                          onSearchChange(cat);
-                          addRecentSearch(cat);
-                          closeSearch();
-                          onSearchSubmit?.(cat);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer"
-                      >
-                        <span>🏷️</span>
-                        <span>{cat}</span>
-                      </button>
-                    ))}
+                {/* =========================================================================
+                    RIGHT SIDEBAR COLUMN (md:col-span-5 lg:col-span-4):
+                    Trending Searches (Google-style), Recent Searches & Popular Neighborhoods
+                   ========================================================================= */}
+                <div className="md:col-span-5 lg:col-span-4 space-y-4 pt-3 md:pt-0 border-t md:border-t-0 md:border-l md:border-gray-100 md:pl-5 lg:md:pl-6">
+                  
+                  {/* 1. GOOGLE-STYLE TRENDING SEARCHES */}
+                  <div className="space-y-2 bg-[#F8FAFC] p-3.5 rounded-2xl border border-gray-200/80">
+                    <div className="flex items-center gap-1.5 text-[#073B70]">
+                      <TrendingUp className="w-4 h-4 text-[#FF8500]" />
+                      <span className="text-xs font-black uppercase tracking-wider">
+                        Trending in {currentCountry}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {trendingSearches.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => {
+                            onSearchChange(term);
+                            addRecentSearch(term);
+                            closeSearch();
+                            onSearchSubmit?.(term);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-blue-50 text-[#263445] hover:text-[#073B70] border border-gray-200 hover:border-blue-200 text-xs font-bold transition shadow-2xs active:scale-95 cursor-pointer"
+                        >
+                          <TrendingUp className="w-3 h-3 text-[#FF8500]" />
+                          <span>{term}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
 
-              {/* ZERO QUERY: POPULAR AREAS & SEARCH SUGGESTIONS */}
-              {!searchQuery.trim() && (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                      Explore Top Neighborhoods in {selectedCity}
+                  {/* 2. POPULAR NEIGHBORHOODS & TOLES */}
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#FF8500]" />
+                      <span>Top Areas in {selectedCity === 'All Cities' ? currentCountry : selectedCity}</span>
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {popularStarterAreas.map((area) => (
@@ -590,131 +796,9 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                     </div>
                   </div>
 
-                  {/* Popular Category Shortcuts */}
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                      Quick Category Searches
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {['Single Room', '1BHK Flat', '2BHK Flat', '0% Service Charge', 'Hospitality', 'Verified Only'].map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => {
-                            if (tag === '0% Service Charge') {
-                              onCommissionFilterChange('0');
-                              closeSearch();
-                              onSearchSubmit?.(tag);
-                            } else if (tag === 'Verified Only') {
-                              onVerifiedOnlyToggle();
-                              closeSearch();
-                              onSearchSubmit?.(tag);
-                            } else {
-                              onSearchChange(tag);
-                              addRecentSearch(tag);
-                              closeSearch();
-                              onSearchSubmit?.(tag);
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-xl bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition cursor-pointer"
-                        >
-                          {tag}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 </div>
-              )}
 
-              {/* LIVE MATCHING LISTINGS LIST */}
-              <div className="space-y-2">
-                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                  {searchQuery.trim() ? 'Matching Listings Preview' : 'Latest Available Listings'}
-                </span>
-
-                {liveMatchingListings.length === 0 ? (
-                  <div className="p-8 text-center space-y-2 bg-[#F8FAFC] rounded-2xl border border-dashed border-gray-300">
-                    <Search className="w-8 h-8 text-gray-300 mx-auto" />
-                    <h4 className="text-sm font-bold text-[#073B70]">No listings found</h4>
-                    <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                      No matching properties or jobs found for &ldquo;{searchQuery}&rdquo; in {selectedCity}. Try checking spelling or searching a broader tole.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => onSearchChange('')}
-                      className="mt-2 px-3 py-1.5 rounded-xl bg-[#073B70] text-white text-xs font-bold transition shadow-2xs"
-                    >
-                      Clear Search Query
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-2.5">
-                    {liveMatchingListings.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={`/listing/${item.id}`}
-                        onClick={() => {
-                          if (typeof window !== 'undefined') {
-                            sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
-                            sessionStorage.setItem('roomandjob_last_listing_id', item.id);
-                          }
-                          addRecentSearch(item.title);
-                          closeSearch();
-                        }}
-                        className="p-2.5 sm:p-3 rounded-2xl bg-white hover:bg-[#F2F5F9] border border-gray-100 hover:border-gray-200 transition flex items-center justify-between gap-3 group cursor-pointer shadow-2xs hover:shadow-xs"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {/* 48x48 Thumbnail */}
-                          <div className="relative w-12 h-12 rounded-xl bg-gray-100 overflow-hidden shrink-0 border border-gray-200">
-                            {item.images?.[0] ? (
-                              <Image
-                                src={item.images[0]}
-                                alt={item.title}
-                                fill
-                                sizes="48px"
-                                unoptimized={Boolean(item.images[0]?.startsWith('data:'))}
-                                className="object-cover group-hover:scale-105 transition duration-200 pointer-events-none"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                {item.type === 'room' ? <Home className="w-5 h-5" /> : <Briefcase className="w-5 h-5" />}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Details */}
-                          <div className="min-w-0 flex-1">
-                            <h4 className="text-xs sm:text-sm font-bold text-[#263445] group-hover:text-[#073B70] transition-colors truncate">
-                              {item.title}
-                            </h4>
-                            <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5 flex-wrap">
-                              <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate">
-                                <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
-                                <span>{item.area}, {item.city}</span>
-                              </span>
-                              <span className="text-gray-300">•</span>
-                              <span className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.2 rounded text-[10px]">
-                                {item.category}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Right: Price & View CTA */}
-                        <div className="text-right shrink-0">
-                          <span className="text-xs sm:text-sm font-black text-[#073B70] block">
-                            {formatCurrencyPrice(item.price, item.city, item.country)}
-                          </span>
-                          <span className="text-[10px] text-gray-400 block font-medium">
-                            /{item.pricePeriod || 'month'}
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
               </div>
-
             </div>
 
             {/* Drawer Footer CTA */}
