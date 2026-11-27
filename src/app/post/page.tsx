@@ -36,7 +36,9 @@ import {
   ListOrdered,
   Video,
   ExternalLink,
-  Sparkles
+  Sparkles,
+  Loader2,
+  Cloud
 } from 'lucide-react';
 
 const THOUGHT_CATEGORIES = [
@@ -333,35 +335,76 @@ function PostPageContent() {
   // Media & Remarks
   const [images, setImages] = useState<string[]>([]);
   const [remarks, setRemarks] = useState<string>('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const readFileAsBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const result = uploadEvent.target?.result as string;
-        if (result) {
-          setImages((prev) => [...prev, result]);
+    setIsUploadingPhoto(true);
+    const fileList = Array.from(files);
+
+    for (const file of fileList) {
+      try {
+        const base64 = await readFileAsBase64(file);
+        // Instant visual feedback: add preview immediately
+        setImages((prev) => [...prev, base64]);
+
+        // Upload to Cloudinary API
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: base64, folder: 'roomandjob_listings' }),
+        });
+        const data = await res.json();
+        if (data.url) {
+          // Replace base64 preview with permanent Cloudinary CDN URL
+          setImages((prev) => {
+            const copy = [...prev];
+            const idx = copy.indexOf(base64);
+            if (idx !== -1) copy[idx] = data.url;
+            return copy;
+          });
         }
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (err) {
+        console.warn('Cloudinary upload notice: keeping local preview fallback', err);
+      }
+    }
+    setIsUploadingPhoto(false);
     e.target.value = '';
   };
 
-  const handleSingleJobFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSingleJobFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const result = uploadEvent.target?.result as string;
-      if (result) {
-        setImages([result]);
+
+    setIsUploadingPhoto(true);
+    try {
+      const base64 = await readFileAsBase64(file);
+      setImages([base64]);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64, folder: 'roomandjob_jobs' }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        setImages([data.url]);
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      console.warn('Cloudinary job upload notice: keeping local preview fallback', err);
+    }
+    setIsUploadingPhoto(false);
     e.target.value = '';
   };
 
@@ -1426,13 +1469,24 @@ function PostPageContent() {
                 )}
 
                 {/* File Upload Box (Clean & Direct) */}
-                <div className="pt-1">
+                <div className="pt-1 space-y-2">
+                  {isUploadingPhoto && (
+                    <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#073B70]" />
+                      <Cloud className="w-4 h-4 text-[#073B70]" />
+                      <span>Uploading to Cloudinary CDN (optimizing WebP/AVIF)...</span>
+                    </div>
+                  )}
                   <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-[#073B70]/30 hover:border-[#073B70] rounded-2xl bg-[#073B70]/5 cursor-pointer transition text-center group">
                     <div className="w-10 h-10 rounded-full bg-white border border-[#073B70]/20 flex items-center justify-center text-[#073B70] mb-2 group-hover:scale-105 transition-transform shadow-2xs">
-                      <Upload className="w-5 h-5 text-[#073B70]" />
+                      {isUploadingPhoto ? (
+                        <Loader2 className="w-5 h-5 text-[#073B70] animate-spin" />
+                      ) : (
+                        <Upload className="w-5 h-5 text-[#073B70]" />
+                      )}
                     </div>
                     <span className="text-sm font-bold text-[#073B70]">
-                      Upload Photos from Phone / Computer
+                      {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Photos from Phone / Computer'}
                     </span>
                     <span className="text-xs text-gray-500 mt-0.5">
                       Click to browse or drag &amp; drop photos (JPG, PNG, WebP)
@@ -1441,6 +1495,7 @@ function PostPageContent() {
                       type="file"
                       accept="image/*"
                       multiple
+                      disabled={isUploadingPhoto}
                       onChange={handleFileUpload}
                       className="hidden"
                     />
@@ -1554,10 +1609,17 @@ function PostPageContent() {
                 </div>
 
                 {/* Option A: Upload 1 Photo (Compact, Space-Saving Row) */}
-                <div>
-                  <label className="block text-xs font-bold text-[#263445] mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#263445]">
                     Workplace Photo or Hiring Flyer <span className="text-gray-400 font-normal">(Optional, Max 1)</span>
                   </label>
+                  {isUploadingPhoto && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#073B70]" />
+                      <Cloud className="w-3.5 h-3.5 text-[#073B70]" />
+                      <span>Uploading flyer to Cloudinary CDN...</span>
+                    </div>
+                  )}
                   {images.length > 0 && images[0] ? (
                     <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#FF8500]/40 shadow-2xs">
                       <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 shrink-0">
@@ -1588,11 +1650,15 @@ function PostPageContent() {
                     <label className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-white hover:bg-blue-50/40 border border-dashed border-[#073B70]/30 hover:border-[#073B70] cursor-pointer transition group shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-xl bg-[#073B70]/10 text-[#073B70] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <Upload className="w-4 h-4 text-[#073B70]" />
+                          {isUploadingPhoto ? (
+                            <Loader2 className="w-4 h-4 text-[#073B70] animate-spin" />
+                          ) : (
+                            <Upload className="w-4 h-4 text-[#073B70]" />
+                          )}
                         </div>
                         <div className="min-w-0 text-left">
                           <span className="text-xs font-bold text-[#073B70] block truncate">
-                            Upload 1 Job Flyer / Company Logo (Optional)
+                            {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload 1 Job Flyer / Company Logo (Optional)'}
                           </span>
                           <span className="text-[10px] text-gray-400 block truncate">
                             Takes minimal space • Tap to select flyer or photo
@@ -1605,6 +1671,7 @@ function PostPageContent() {
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={isUploadingPhoto}
                         onChange={handleSingleJobFileUpload}
                         className="hidden"
                       />
