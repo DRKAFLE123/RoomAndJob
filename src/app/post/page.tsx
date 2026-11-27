@@ -234,6 +234,18 @@ function PostPageContent() {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const [selectedText, setSelectedText] = useState<string>('');
 
+  // Ref for auto-focusing Topic Title input when switching to Thought Chautari
+  const topicTitleInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (postType === 'THOUGHT') {
+      const timer = setTimeout(() => {
+        topicTitleInputRef.current?.focus();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [postType]);
+
   const applyBold = () => {
     const el = textareaRef.current;
     if (!el) return;
@@ -673,111 +685,72 @@ function PostPageContent() {
 
         {/* STREAMLINED THOUGHT COMPOSER (WHEN postType === 'THOUGHT' && step < 5) */}
         {postType === 'THOUGHT' && step < 5 ? (
-          <form onSubmit={handleSubmit} className="space-y-5 animate-in fade-in duration-200">
-            {/* Thought Header */}
-            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-[#1E9E5A]/10 text-[#1E9E5A] flex items-center justify-center shrink-0">
-                  <MessageSquare className="w-6 h-6" />
+          <form onSubmit={handleSubmit} className="space-y-4 animate-in fade-in duration-200">
+            {/* Thin & Clean Thought Header Bar */}
+            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#1E9E5A]/10 text-[#1E9E5A] flex items-center justify-center shrink-0">
+                  <MessageSquare className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E9E5A]">
-                      Community Chautari
-                    </span>
-                    <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md">
-                      100% Free
-                    </span>
-                  </div>
-                  <h1 className="text-base sm:text-xl font-black text-[#073B70]">
-                    Share a Community Thought / Question
+                <div className="flex items-center gap-2 min-w-0">
+                  <h1 className="text-sm sm:text-base font-black text-[#073B70] truncate">
+                    Community Chautari
                   </h1>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Ask local questions, warn about scams, or pitch what you are seeking. No service charge.
-                  </p>
+                  <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                    100% Free
+                  </span>
                 </div>
               </div>
             </div>
 
             {error && (
-              <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#D93025] flex items-center gap-2">
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#D93025] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
-            {/* Thought Composer Card */}
-            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xs space-y-5">
+            {/* Clean Thought Composer Card */}
+            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
               
-              {/* Poster Identity */}
+              {/* Topic Title */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  Posting Identity (Assigned Role)
-                </label>
-                <div className="p-3 bg-[#F8FAFC] border border-[#DDE3EA] rounded-2xl flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
-                      posterRoleType === 'agency'
-                        ? 'bg-blue-100 text-[#073B70] border border-blue-200'
-                        : 'bg-gray-100 text-gray-800 border border-gray-300'
-                    }`}>
-                      {posterRoleType === 'agency' ? 'A' : 'P'}
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-[#263445]">
-                          {user?.name || user?.phone || 'Verified Community Member'}
-                        </span>
-                        <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md">
-                          {posterRoleType === 'agency' ? 'Agency [A]' : 'Person [P]'}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-gray-500 block">
-                        Direct peer interaction in Community Chautari
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Headline / Question Input */}
-              <div>
-                <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  Thought Topic / Question Headline <span className="text-gray-400 font-normal">(Optional short title)</span>
+                  Topic Title
                 </label>
                 <input
+                  ref={topicTitleInputRef}
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Water shortage in Shankhamul? / CSIT student seeking single room in Kirtipur"
-                  className="w-full px-4 py-3 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm font-semibold text-[#263445] outline-none"
+                  placeholder="e.g. Water supply inquiry in Shankhamul"
+                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm font-semibold text-[#263445] outline-none"
                 />
               </div>
 
-              {/* Free Text Box (Core Component) */}
+              {/* Thoughts */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-[#263445] flex items-center gap-1.5">
-                    <span>What&apos;s on your mind? (Free Text Box)</span>
-                    <span className="text-red-500">*</span>
+                  <label className="text-xs font-bold text-[#263445]">
+                    Thoughts <span className="text-red-500">*</span>
                   </label>
                   <span className={`text-[10px] font-bold ${thoughtContent.trim().length < 10 ? 'text-amber-600' : 'text-emerald-600'}`}>
                     {thoughtContent.trim().length} chars {thoughtContent.trim().length < 10 ? '(min 10 required)' : '✓'}
                   </span>
                 </div>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={thoughtContent}
                   onChange={(e) => setThoughtContent(e.target.value)}
-                  placeholder="Write your thought, public question, scam alert, rental advice, or inquiry freely here... You can ask about water supply, road conditions, landlord rules, advance deposit warnings, or introduce yourself as a seeker."
-                  className="w-full p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed resize-y"
+                  placeholder="Share your thoughts or question..."
+                  className="w-full p-3.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed resize-y"
                 />
               </div>
 
-              {/* Location Picker (Area & City) */}
+              {/* Location Tag */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  Location / Neighbourhood Tag <span className="text-red-500">*</span>
+                  Location Tag <span className="text-red-500">*</span>
                 </label>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
@@ -904,22 +877,19 @@ function PostPageContent() {
         ) : (
           /* GUIDED STEPPER WIZARD FOR ROOM AND JOB */
           <>
-            {/* Step Indicator Header */}
-            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs mb-5">
-              <div className="flex items-center justify-between mb-3">
+            {/* Thin & Clean Step Indicator Header */}
+            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-3 sm:px-5 sm:py-3.5 shadow-2xs mb-4">
+              <div className="flex items-center justify-between mb-2">
                 <div>
-                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#FF8500]">
-                    {postType === 'ROOM' ? 'Rental Property Listing' : 'Fast & Direct Hiring'}
-                  </span>
-                  <h1 className="text-lg sm:text-2xl font-black text-[#073B70]">
-                    {postType === 'ROOM' ? 'List Room or Flat for Rent' : 'Post Job Vacancy & Hire'}
+                  <h1 className="text-sm sm:text-base font-black text-[#073B70]">
+                    {postType === 'ROOM' ? 'List Room or Flat' : 'Post Job Vacancy'}
                   </h1>
                 </div>
                 
                 {/* Live Commission Earner Callout */}
-                <div className="bg-[#FF8500]/15 border border-[#FF8500]/40 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-right">
-                  <span className="text-[9px] sm:text-[10px] text-gray-500 block uppercase font-bold">You will earn</span>
-                  <span className="text-xs sm:text-sm font-black text-[#073B70]">
+                <div className="bg-[#FF8500]/15 border border-[#FF8500]/40 px-2.5 py-0.5 sm:py-1 rounded-xl text-right">
+                  <span className="text-[9px] text-gray-500 block uppercase font-bold leading-none">Earn</span>
+                  <span className="text-xs sm:text-sm font-black text-[#073B70] leading-tight">
                     NPR {calculatedCommission.toLocaleString()}
                   </span>
                 </div>
@@ -969,48 +939,11 @@ function PostPageContent() {
             {/* STEP 1: Choose Category */}
             {step === 1 && (
               <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-xs space-y-5 sm:space-y-6">
-                <div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-[#263445]">
-                    Step 1: Select {postType === 'ROOM' ? 'Property Category' : 'Job Category'}
+                <div className="flex items-center justify-between pb-1 border-b border-[#F2F5F9]">
+                  <h2 className="text-sm sm:text-base font-black text-[#263445]">
+                    Select {postType === 'ROOM' ? 'Property Category' : 'Job Category'}
                   </h2>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {postType === 'ROOM'
-                      ? 'Choose what type of room, flat, or commercial space you are renting out.'
-                      : 'Choose the job role or vacancy type you are hiring for.'}
-                  </p>
-                </div>
-
-                {/* Assigned Posting Role (Locked to account, not asked repeatedly) */}
-                <div>
-                  <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                    Posting Identity (Assigned Role)
-                  </label>
-                  <div className="p-3 bg-[#F8FAFC] border border-[#DDE3EA] rounded-2xl flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
-                        posterRoleType === 'agency'
-                          ? 'bg-blue-100 text-[#073B70] border border-blue-200'
-                          : 'bg-gray-100 text-gray-800 border border-gray-300'
-                      }`}>
-                        {posterRoleType === 'agency' ? 'A' : 'P'}
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-xs text-[#263445]">
-                            {posterRoleType === 'agency' ? 'Agency / Broker [A]' : 'Person / Individual [P]'}
-                          </span>
-                          <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md">
-                            ✓ Assigned Role
-                          </span>
-                        </div>
-                        <span className="text-[10px] text-gray-500 block leading-tight mt-0.5">
-                          {posterRoleType === 'agency'
-                            ? 'Commercial broker / agency identity verified and assigned to your account.'
-                            : 'Individual direct owner identity verified and assigned to your account.'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <span className="text-[11px] text-gray-400 font-medium">Step 1 of 4</span>
                 </div>
 
                 {/* Specific Category Grid */}
@@ -1502,8 +1435,8 @@ function PostPageContent() {
                   </label>
                 </div>
 
-                {/* Owner's Remarks & Special Notes */}
-                <div className={`p-4 rounded-2xl border transition-all ${
+                {/* Notes & House Rules */}
+                <div className={`p-3.5 rounded-2xl border transition-all ${
                   images.length === 0 
                     ? 'bg-amber-50/50 border-amber-300 ring-2 ring-amber-400/20' 
                     : 'bg-[#F2F5F9] border-[#DDE3EA]'
@@ -1511,9 +1444,9 @@ function PostPageContent() {
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label className="text-xs font-bold text-[#263445] flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-[#073B70]" />
-                      <span>Special Remarks &amp; Notes</span>
+                      <span>Notes &amp; House Rules</span>
                       {images.length === 0 ? (
-                        <span className="text-red-600 font-bold">* (Compulsory without photos)</span>
+                        <span className="text-red-600 font-bold">* (Required if no photos)</span>
                       ) : (
                         <span className="text-gray-400 font-normal">(Optional)</span>
                       )}
@@ -1524,20 +1457,11 @@ function PostPageContent() {
                       {remarks.trim().length} chars {images.length === 0 && remarks.trim().length < 15 ? '(min 15 required)' : ''}
                     </span>
                   </div>
-                  <p className="text-[11px] text-gray-500 mb-2">
-                    {images.length === 0
-                      ? "Since you haven't uploaded photos, your remarks will be automatically generated onto a branded card poster for seekers! Describe floor, sunlight, water, gate closing rules, etc."
-                      : "Any special terms, sunny balcony direction, floor level, gate timings, or house rules for seekers."}
-                  </p>
                   <textarea
                     rows={3}
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
-                    placeholder={
-                      images.length === 0
-                        ? "e.g. 2nd floor, south-facing with all-day sunlight. 24/7 deep boring water, separate sub-meter for electricity, bike parking space available, main gate closes at 10 PM."
-                        : "e.g. South facing balcony, 2nd floor flat, separate sub-meter, peaceful family residential house."
-                    }
+                    placeholder="e.g. 2nd floor, sunny balcony, 24/7 water supply, gate closes at 10 PM."
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none resize-none leading-relaxed"
                   />
                 </div>
