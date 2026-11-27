@@ -492,6 +492,21 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                         {/* Dropdown Items (Top to Bottom) */}
                         <div className="space-y-0.5 pt-1 text-xs">
+                          {user?.role === 'ADMIN' && (
+                            <Link
+                              href="/super-admin"
+                              onClick={() => setIsProfileOpen(false)}
+                              className="w-full flex items-center justify-between px-3 py-2 font-black rounded-xl bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition border border-amber-500/20 mb-1"
+                            >
+                              <span className="flex items-center gap-2">
+                                <Crown className="w-4 h-4 text-amber-600" />
+                                <span>Super Admin</span>
+                              </span>
+                              <span className="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded-md font-black uppercase">
+                                Portal
+                              </span>
+                            </Link>
+                          )}
                           
                           {/* 1. Dashboard (Overview) */}
                           <Link
