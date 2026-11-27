@@ -20,7 +20,6 @@ import {
   Bike,
   GraduationCap,
   MapPin,
-  Sparkles,
   ShieldCheck,
   Zap
 } from 'lucide-react';
@@ -43,11 +42,14 @@ interface StoryCardItem {
   title: string;
   subtitle: string;
   gradient: string;
+  customBg?: string;
   glowColor: string;
   icon: React.ComponentType<{ className?: string }>;
   iconBg: string;
   bullets: string[];
   primaryCta: string;
+  ctaIcon: React.ComponentType<{ className?: string }>;
+  ctaIconColor: string;
   onPrimaryClick: () => void;
   secondaryCta?: string;
   onSecondaryClick?: () => void;
@@ -77,7 +79,7 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
     ).slice(0, 2); // Show up to 2 verified partner ads alongside 4 core story cards
   }, [allAds, currentCountry]);
 
-  // Construct the unified 6-card Story Deck
+  // Construct the unified 5-card Story Deck
   const storyCards = useMemo(() => {
     const cards: StoryCardItem[] = [
       // 1. ROOMS & FLATS
@@ -95,6 +97,8 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
         iconBg: 'bg-blue-500/20 text-[#FF8500]',
         bullets: ['Direct Deals', 'No Hidden Fees', 'Physical Inspection First'],
         primaryCta: 'Browse Rooms',
+        ctaIcon: Home,
+        ctaIconColor: 'text-[#073B70]',
         onPrimaryClick: () => onSelectTab?.('room'),
         secondaryCta: 'Post Room',
         onSecondaryClick: onPostClick,
@@ -114,6 +118,8 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
         iconBg: 'bg-amber-500/20 text-amber-400',
         bullets: ['Direct Contact', 'Instant WhatsApp Apply', 'Zero Application Deposit'],
         primaryCta: 'Explore Jobs',
+        ctaIcon: Briefcase,
+        ctaIconColor: 'text-[#073B70]',
         onPrimaryClick: () => onSelectTab?.('job'),
         secondaryCta: 'Post Vacancy',
         onSecondaryClick: onPostClick,
@@ -133,14 +139,25 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
         iconBg: 'bg-emerald-500/20 text-emerald-300',
         bullets: ['Local Area Realities', 'Rental Advice', 'Scam Warnings'],
         primaryCta: 'Join Chautari',
+        ctaIcon: MessageSquare,
+        ctaIconColor: 'text-[#073B70]',
         onPrimaryClick: () => onSelectTab?.('thought'),
         secondaryCta: 'Share a Thought',
         onSecondaryClick: onPostClick,
       },
     ];
 
-    // Append dynamic country sponsor partner ads (Card 5 & 6)
+    // Append dynamic country sponsor partner ads (Cards 4 & 5) with deep rich gradients
     countrySponsors.forEach((ad) => {
+      const isMoving = ad.category === 'moving';
+      const isFurniture = ad.category === 'furniture';
+      
+      const sponsorGradient = isMoving
+        ? 'from-[#073B70] via-[#0B56A4] to-[#1266B8]'
+        : isFurniture
+        ? 'from-[#0A3B5C] via-[#0E517E] to-[#146AA4]'
+        : 'from-[#0F395A] via-[#16517D] to-[#1F6B9F]';
+
       cards.push({
         id: `story-partner-${ad.id}`,
         type: 'sponsor' as const,
@@ -149,12 +166,15 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
         badgeColor: 'bg-amber-400/25 text-amber-200 border-amber-300/40',
         title: ad.title,
         subtitle: ad.subtitle,
-        gradient: `from-[${ad.gradientFrom}] to-[${ad.gradientTo}]`,
+        gradient: sponsorGradient,
+        customBg: `linear-gradient(135deg, ${ad.gradientFrom || '#0A3B5C'} 0%, ${ad.gradientTo || '#146AA4'} 100%)`,
         glowColor: 'bg-blue-300/15',
-        icon: ad.category === 'moving' ? Truck : ad.category === 'furniture' ? Sofa : Tag,
+        icon: isMoving ? Truck : isFurniture ? Sofa : Tag,
         iconBg: 'bg-white/20 text-white',
         bullets: [ad.partnerName, ad.discountText || 'Verified Partner', ad.city || currentCountry],
         primaryCta: ad.ctaText,
+        ctaIcon: MessageCircle,
+        ctaIconColor: 'text-[#1E9E5A] fill-[#1E9E5A]',
         onPrimaryClick: () => handleAdLeadClick(ad, 'whatsapp'),
         secondaryCta: 'Call Partner',
         onSecondaryClick: () => handleAdLeadClick(ad, 'phone'),
@@ -327,9 +347,13 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
       >
         {storyCards.map((card, idx) => {
           const Icon = card.icon;
+          const CtaIcon = card.ctaIcon;
           return (
             <div
               key={card.id}
+              style={{
+                background: card.customBg || undefined,
+              }}
               className={`w-[85vw] xs:w-[82vw] sm:w-[94%] md:w-full flex-shrink-0 snap-center rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-7 text-white relative overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between min-h-[220px] sm:min-h-[230px] md:min-h-[240px] bg-gradient-to-r ${card.gradient}`}
             >
               {/* Subtle ambient lighting blob */}
@@ -376,13 +400,7 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
                   onClick={card.onPrimaryClick}
                   className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white text-[#073B70] hover:bg-blue-50 font-black text-xs sm:text-sm shadow-md transition transform active:scale-95 cursor-pointer"
                 >
-                  {card.type === 'sponsor' ? (
-                    <MessageCircle className="w-4 h-4 text-[#1E9E5A] fill-[#1E9E5A]" />
-                  ) : card.category === 'post' ? (
-                    <PlusCircle className="w-4 h-4 text-[#FF8500]" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-[#FF8500]" />
-                  )}
+                  <CtaIcon className={`w-4 h-4 ${card.ctaIconColor}`} />
                   <span>{card.primaryCta}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#073B70]" />
                 </button>
