@@ -223,10 +223,10 @@ function PostPageContent() {
   ]);
   
   // Job specifics
-  const [jobType, setJobType] = useState<string>('Part-time');
+  const [jobType, setJobType] = useState<string>('');
   const [workplaceType, setWorkplaceType] = useState<string>('Home / Private Residence');
   const [vacancies, setVacancies] = useState<string>('1');
-  const [workingHours, setWorkingHours] = useState<string>('4 hours/day');
+  const [workingHours, setWorkingHours] = useState<string>('');
   const [requirements, setRequirements] = useState<string>('');
   const [videoUrl, setVideoUrl] = useState<string>('');
 
@@ -450,7 +450,7 @@ function PostPageContent() {
     if (postType === 'ROOM') {
       return `${category} for Rent in ${selectedArea || city}`;
     } else if (postType === 'JOB') {
-      return `${category} Opening in ${selectedArea || city} (${jobType})`;
+      return `${category} Opening in ${selectedArea || city}${jobType ? ` (${jobType})` : ''}`;
     } else {
       return `${category} in ${selectedArea || city}`;
     }
@@ -533,9 +533,15 @@ function PostPageContent() {
       }
     }
 
-    if (postType === 'JOB' && finalImages.length === 0 && !requirements.trim()) {
-      setError('Please either upload 1 photo/flyer or type the job requirements.');
-      return;
+    if (postType === 'JOB') {
+      if (!jobType) {
+        setError('Please select a Job Type (e.g. Full-time, Part-time, Shift, etc.).');
+        return;
+      }
+      if (finalImages.length === 0 && !requirements.trim()) {
+        setError('Please either upload 1 photo/flyer or type the job requirements.');
+        return;
+      }
     }
 
     if (postType === 'THOUGHT') {
@@ -1520,21 +1526,11 @@ function PostPageContent() {
               </div>
             ) : (
               /* JOB MEDIA & REQUIREMENTS: Compact Photo Upload + Expanded Requirements Box with Formatting */
-              <div className="space-y-4 pt-2">
-                <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-2xl text-xs text-[#073B70] flex items-center justify-between">
-                  <span className="font-bold flex items-center gap-1.5">
-                    <span>💡 Flexible Job Details:</span>
-                    <span className="font-medium text-gray-600 hidden sm:inline">Upload optional 1 flyer/logo or type formatted job requirements below.</span>
-                  </span>
-                  <span className="text-[10px] font-bold bg-white text-[#073B70] px-2 py-0.5 rounded-full border border-blue-200">
-                    Fast Post
-                  </span>
-                </div>
-
+              <div className="space-y-3 pt-1">
                 {/* Option A: Upload 1 Photo (Compact, Space-Saving Row) */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#263445]">
-                    Workplace Photo or Hiring Flyer <span className="text-gray-400 font-normal">(Optional, Max 1)</span>
+                    Job Flyer or Workplace Photo <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
                   {isUploadingPhoto && (
                     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
@@ -1581,10 +1577,7 @@ function PostPageContent() {
                         </div>
                         <div className="min-w-0 text-left">
                           <span className="text-xs font-bold text-[#073B70] block truncate">
-                            {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload 1 Job Flyer / Company Logo (Optional)'}
-                          </span>
-                          <span className="text-[10px] text-gray-400 block truncate">
-                            Takes minimal space • Tap to select flyer or photo
+                            {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Job Flyer or Workplace Photo (Optional)'}
                           </span>
                         </div>
                       </div>
@@ -1602,16 +1595,11 @@ function PostPageContent() {
                   )}
                 </div>
 
-                {/* Option B: Type Job Requirements (Expanded Height + Rich Text Formatting Toolbar) */}
+                {/* Option B: Type Job Requirements */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#263445]">
-                      Job Requirements &amp; Qualifications <span className="text-red-500">*</span>
-                    </label>
-                    <span className="text-[11px] text-gray-400 font-medium">
-                      Select text to format or use toolbar
-                    </span>
-                  </div>
+                  <label className="block text-xs font-bold text-[#263445]">
+                    Job Requirements &amp; Qualifications <span className="text-red-500">*</span>
+                  </label>
 
                   {/* Formatting Toolbar Header */}
                   <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2 shadow-2xs space-y-2">
@@ -1697,23 +1685,19 @@ function PostPageContent() {
                       </div>
                     )}
 
-                    {/* Generous Height Requirements Textarea */}
+                    {/* Requirements Textarea */}
                     <textarea
                       ref={textareaRef}
-                      rows={10}
+                      rows={8}
                       value={requirements}
                       onChange={(e) => setRequirements(e.target.value)}
                       onSelect={handleTextSelect}
                       onMouseUp={handleTextSelect}
                       onKeyUp={handleTextSelect}
-                      placeholder="Write your job requirements, qualifications, and shift hours line by line...&#10;&#10;e.g.&#10;• Experience with espresso machine or hospitality&#10;• Good communication skills in Nepali and basic English&#10;• Punctual, customer-friendly, and trustworthy&#10;• Working shift: 7:30 AM to 1:30 PM (Morning shift)&#10;• Monthly salary: NPR 18,000 to 22,000 (Based on experience)"
-                      className="w-full min-h-[250px] sm:min-h-[280px] p-3.5 bg-[#F8FAFC] border border-[#DDE3EA] focus:border-[#073B70] rounded-xl text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed"
+                      placeholder="e.g.&#10;• Minimum 1 year experience required&#10;• Punctual, customer-friendly, and trustworthy&#10;• Monthly salary: NPR 20,000 - 25,000&#10;• Shift: 9:00 AM – 5:00 PM"
+                      className="w-full min-h-[180px] sm:min-h-[200px] p-3.5 bg-[#F8FAFC] border border-[#DDE3EA] focus:border-[#073B70] rounded-xl text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed"
                     />
                   </div>
-
-                  <span className="text-[11px] text-gray-400 block">
-                    Use <strong>Bold</strong> or bullet points (•) to highlight required skills, salary perks, and shift timings.
-                  </span>
                 </div>
               </div>
             )}
@@ -1767,45 +1751,55 @@ function PostPageContent() {
             ) : (
               /* Job details */
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                      Job Type
+                      Job Type <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={jobType}
+                      required
                       onChange={(e) => setJobType(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] text-xs font-bold"
+                      className={`w-full px-3 py-2.5 rounded-xl border text-xs font-bold outline-none transition cursor-pointer ${
+                        !jobType 
+                          ? 'bg-amber-50/50 border-amber-300 text-gray-500 focus:border-[#073B70]' 
+                          : 'bg-[#F2F5F9] border-[#DDE3EA] text-[#263445] focus:border-[#073B70]'
+                      }`}
                     >
-                      <option value="Part-time">Part-time</option>
+                      <option value="" disabled>-- Select Job Type (Compulsory) --</option>
                       <option value="Full-time">Full-time</option>
+                      <option value="Part-time">Part-time</option>
+                      <option value="Morning Shift">Morning Shift</option>
+                      <option value="Day Shift">Day Shift</option>
+                      <option value="Evening / Night Shift">Evening / Night Shift</option>
                       <option value="Weekend">Weekend</option>
-                      <option value="Remote">Remote</option>
+                      <option value="Remote">Remote / Work from Home</option>
                       <option value="Internship">Internship</option>
+                      <option value="Freelance / Contract">Freelance / Contract</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                      Working Hours
+                      Working Hours <span className="text-gray-400 font-normal">(Optional)</span>
                     </label>
                     <input
                       type="text"
                       value={workingHours}
                       onChange={(e) => setWorkingHours(e.target.value)}
                       placeholder="e.g. 10 AM - 3 PM"
-                      className="w-full px-3 py-2 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] text-xs"
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
                     />
                   </div>
                 </div>
 
-                {/* Workplace / Premises Type ("Where do they have to work?") */}
+                {/* Workplace / Premises Type */}
                 <div className="space-y-2 pt-2 border-t border-[#F2F5F9]">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-bold text-[#263445]">
-                      Workplace / Job Premises (Where do they have to work?) <span className="text-red-500">*</span>
+                      Workplace Premises <span className="text-red-500">*</span>
                     </label>
                     <span className="text-[11px] font-bold text-[#073B70] bg-blue-50 px-2 py-0.5 rounded-md">
-                      Selected: {workplaceType}
+                      {workplaceType}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
