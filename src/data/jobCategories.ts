@@ -145,3 +145,7 @@ export const JOB_CATEGORIES_BY_COUNTRY: Record<string, string[]> = {
 export function getJobCategoriesForCountry(countryName: string = 'Nepal'): string[] {
   return JOB_CATEGORIES_BY_COUNTRY[countryName] || JOB_CATEGORIES_BY_COUNTRY['Nepal'];
 }
+
+export const ALL_JOB_CATEGORIES: string[] = Array.from(
+  new Set(Object.values(JOB_CATEGORIES_BY_COUNTRY).flat())
+);

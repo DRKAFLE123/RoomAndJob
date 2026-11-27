@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useRouter, useParams } from 'next/navigation';
 import { Navbar } from '@/components/Navbar';
 import { FeedFilter, SortOption } from '@/components/FeedFilter';
 import { ListingCard } from '@/components/ListingCard';
@@ -12,6 +12,7 @@ import { Footer } from '@/components/Footer';
 import { MOCK_LISTINGS } from '@/data/mockListings';
 import { useAuth } from '@/context/AuthContext';
 import { Listing } from '@/types';
+import { buildSeoPath, parseSeoPath } from '@/utils/seoUrl';
 import { 
   ShieldAlert, 
   Coins, 
@@ -27,14 +28,27 @@ import Link from 'next/link';
 
 export default function HomePage() {
   const router = useRouter();
+  const params = useParams();
+  const slug = (params?.slug as string[] | undefined) || [];
   const { user, openAuthModal } = useAuth();
 
-  const [currentCountry, setCurrentCountry] = useState<string>('Nepal');
-  const [selectedCity, setSelectedCity] = useState<string>('All Cities');
-  const [activeTab, setActiveTab] = useState<'all' | 'room' | 'job' | 'thought'>('all');
+  // Parse SEO state from URL slug on entry
+  const initialSeoState = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const segments = window.location.pathname.split('/').filter(Boolean);
+      if (segments.length > 0) {
+        return parseSeoPath(segments);
+      }
+    }
+    return parseSeoPath(slug);
+  }, []);
+
+  const [currentCountry, setCurrentCountry] = useState<string>(initialSeoState.country || 'Nepal');
+  const [selectedCity, setSelectedCity] = useState<string>(initialSeoState.city || 'All Cities');
+  const [activeTab, setActiveTab] = useState<'all' | 'room' | 'job' | 'thought'>(initialSeoState.tab || 'all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialSeoState.category || '');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [committedSearchQuery, setCommittedSearchQuery] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [commissionFilter, setCommissionFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
@@ -42,11 +56,27 @@ export default function HomePage() {
   const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState<boolean>(false);
   const [allListings, setAllListings] = useState<Listing[]>(MOCK_LISTINGS);
 
-  // Load saved country from localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('roomandjob_country');
-      if (saved) setCurrentCountry(saved);
+  // Fast Shallow URL synchronization (0ms latency, zero page reload)
+  const syncUrl = useCallback((
+    country: string, 
+    tab: 'all' | 'room' | 'job' | 'thought', 
+    city: string, 
+    category: string
+  ) => {
+    if (typeof window === 'undefined') return;
+    const newPath = buildSeoPath({
+      country,
+      tab,
+      city: city !== 'All Cities' ? city : undefined,
+      category: category || undefined,
+    });
+
+    if (window.location.pathname !== newPath) {
+      window.history.pushState(
+        { country, tab, city, category },
+        '',
+        newPath
+      );
     }
   }, []);
 
@@ -54,10 +84,45 @@ export default function HomePage() {
   const handleCountryChange = (country: string) => {
     setCurrentCountry(country);
     setSelectedCity('All Cities');
+    setSelectedCategory('');
     if (typeof window !== 'undefined') {
       localStorage.setItem('roomandjob_country', country);
     }
+    syncUrl(country, activeTab, 'All Cities', '');
   };
+
+  // When city changes, update state and sync shallow URL
+  const handleCityChange = (city: string) => {
+    setSelectedCity(city);
+    setSelectedCategory('');
+    syncUrl(currentCountry, activeTab, city, '');
+  };
+
+  // When category changes, update state and sync shallow URL
+  const handleCategoryChange = (category: string) => {
+    setSelectedCategory(category);
+    syncUrl(currentCountry, activeTab, selectedCity, category);
+  };
+
+  // Dynamic Browser Tab Title for Google and User Experience
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      let titlePrefix = 'Verified Rooms, Flats & Jobs';
+      if (activeTab === 'room') {
+        titlePrefix = selectedCategory ? `${selectedCategory} for Rent` : 'Rooms & Flats for Rent';
+      } else if (activeTab === 'job') {
+        titlePrefix = selectedCategory ? `${selectedCategory} Openings` : 'Job Openings & Vacancies';
+      } else if (activeTab === 'thought') {
+        titlePrefix = selectedCategory ? `${selectedCategory} | Community Chautari` : 'Community Chautari & Discussions';
+      }
+
+      const locationPart = selectedCity && selectedCity !== 'All Cities' 
+        ? `${selectedCity}, ${currentCountry}` 
+        : currentCountry;
+
+      document.title = `${titlePrefix} in ${locationPart} | RoomAndJob`;
+    }
+  }, [currentCountry, selectedCity, activeTab, selectedCategory]);
 
   // Fetch real posts from API and merge
   useEffect(() => {
@@ -168,6 +233,8 @@ export default function HomePage() {
   // - "room", "job", "thought": scrolls directly to the available listings top
   const handleSelectTab = (tab: 'all' | 'room' | 'job' | 'thought') => {
     setActiveTab(tab);
+    setSelectedCategory('');
+    syncUrl(currentCountry, tab, selectedCity, '');
 
     if (tab === 'all') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -318,11 +385,22 @@ export default function HomePage() {
     }, 40);
   };
 
-  // Support mobile hardware & browser Back button to return to default feed
+  // Support browser Back/Forward navigation stepping through SEO URLs, search mode, & filters
   useEffect(() => {
-    const handlePopState = () => {
-      if (committedSearchQuery.trim()) {
-        handleBackToDefaultFeed();
+    const handlePopState = (e: PopStateEvent) => {
+      if (typeof window !== 'undefined') {
+        if (committedSearchQuery.trim() && !e.state?.isSearchMode) {
+          handleBackToDefaultFeed();
+          return;
+        }
+
+        const segments = window.location.pathname.split('/').filter(Boolean);
+        const parsed = parseSeoPath(segments);
+
+        setCurrentCountry(parsed.country);
+        setActiveTab(parsed.tab);
+        setSelectedCity(parsed.city);
+        setSelectedCategory(parsed.category);
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -376,11 +454,11 @@ export default function HomePage() {
           <FeedFilter
             currentCountry={currentCountry}
             selectedCity={selectedCity}
-            onCityChange={setSelectedCity}
+            onCityChange={handleCityChange}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
             selectedCategory={selectedCategory}
-            onCategoryChange={setSelectedCategory}
+            onCategoryChange={handleCategoryChange}
             commissionFilter={commissionFilter}
             onCommissionFilterChange={setCommissionFilter}
             verifiedOnly={verifiedOnly}
