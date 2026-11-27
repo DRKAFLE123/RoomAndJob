@@ -1312,40 +1312,40 @@ function PostPageContent() {
 
         {/* STEP 4: Facilities, Details & Review */}
         {step === 4 && postType !== 'THOUGHT' && (
-          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-            <h2 className="text-lg font-extrabold text-[#263445]">
-              Step 4: Facilities &amp; Final Details
-            </h2>
+          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-5">
+            <div className="flex items-center justify-between pb-2 border-b border-[#F2F5F9]">
+              <h2 className="text-sm sm:text-base font-black text-[#263445]">
+                Final Details
+              </h2>
+              <span className="text-[11px] text-gray-400 font-medium">Step 4 of 4</span>
+            </div>
 
             {/* Title / Heading */}
             <div>
               <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                Listing Title <span className="text-gray-400 font-normal">(Auto-suggested)</span>
+                Title
               </label>
               <input
                 type="text"
                 value={title || suggestedTitle}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] text-sm font-semibold text-[#263445] outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm font-semibold text-[#263445] outline-none"
               />
             </div>
 
             {/* Photos & Requirements Section */}
             {postType === 'ROOM' ? (
               /* ROOM PHOTOS: Cover & Gallery */
-              <div className="space-y-3 pt-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <label className="block text-xs font-bold text-[#263445]">
-                      Photos of the Space {images.length === 0 ? <span className="text-amber-600 font-semibold">(Optional if you write remarks below)</span> : <span className="text-emerald-600 font-semibold">({images.length} added)</span>}
-                    </label>
-                    <p className="text-[11px] text-gray-500">
-                      The <strong>1st photo is your Cover Photo</strong> (shown on search cards). If you don&apos;t have photos right now, write detailed remarks below and we will automatically generate a branded card poster!
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-[#073B70] bg-blue-50 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-                    {images.length} photo{images.length !== 1 ? 's' : ''} added
-                  </span>
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#263445]">
+                    Photos <span className="text-gray-400 font-normal">(Optional)</span>
+                  </label>
+                  {images.length > 0 && (
+                    <span className="text-[11px] font-bold text-[#073B70] bg-blue-50 px-2 py-0.5 rounded-md">
+                      {images.length} added
+                    </span>
+                  )}
                 </div>
 
                 {/* Photo Grid Preview */}
@@ -1409,22 +1409,22 @@ function PostPageContent() {
                     <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
                       <Loader2 className="w-4 h-4 animate-spin text-[#073B70]" />
                       <Cloud className="w-4 h-4 text-[#073B70]" />
-                      <span>Uploading to Cloudinary CDN (optimizing WebP/AVIF)...</span>
+                      <span>Uploading to Cloudinary CDN...</span>
                     </div>
                   )}
-                  <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-[#073B70]/30 hover:border-[#073B70] rounded-2xl bg-[#073B70]/5 cursor-pointer transition text-center group">
-                    <div className="w-10 h-10 rounded-full bg-white border border-[#073B70]/20 flex items-center justify-center text-[#073B70] mb-2 group-hover:scale-105 transition-transform shadow-2xs">
+                  <label className="flex flex-col items-center justify-center p-4 sm:p-5 border-2 border-dashed border-[#073B70]/30 hover:border-[#073B70] rounded-2xl bg-[#073B70]/5 cursor-pointer transition text-center group">
+                    <div className="w-9 h-9 rounded-full bg-white border border-[#073B70]/20 flex items-center justify-center text-[#073B70] mb-1.5 group-hover:scale-105 transition-transform shadow-2xs">
                       {isUploadingPhoto ? (
-                        <Loader2 className="w-5 h-5 text-[#073B70] animate-spin" />
+                        <Loader2 className="w-4 h-4 text-[#073B70] animate-spin" />
                       ) : (
-                        <Upload className="w-5 h-5 text-[#073B70]" />
+                        <Upload className="w-4 h-4 text-[#073B70]" />
                       )}
                     </div>
-                    <span className="text-sm font-bold text-[#073B70]">
-                      {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Photos from Phone / Computer'}
+                    <span className="text-xs sm:text-sm font-bold text-[#073B70]">
+                      {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Photos (JPG, PNG, WebP)'}
                     </span>
-                    <span className="text-xs text-gray-500 mt-0.5">
-                      Click to browse or drag &amp; drop photos (JPG, PNG, WebP)
+                    <span className="text-[11px] text-gray-400 mt-0.5">
+                      1st photo becomes the cover photo
                     </span>
                     <input
                       type="file"
@@ -1438,9 +1438,9 @@ function PostPageContent() {
                 </div>
 
                 {/* Notes & House Rules */}
-                <div className={`p-3.5 rounded-2xl border transition-all ${
+                <div className={`p-3 rounded-2xl border transition-all ${
                   images.length === 0 
-                    ? 'bg-amber-50/50 border-amber-300 ring-2 ring-amber-400/20' 
+                    ? 'bg-amber-50/40 border-amber-300 ring-1 ring-amber-400/20' 
                     : 'bg-[#F2F5F9] border-[#DDE3EA]'
                 }`}>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1448,7 +1448,7 @@ function PostPageContent() {
                       <FileText className="w-3.5 h-3.5 text-[#073B70]" />
                       <span>Notes &amp; House Rules</span>
                       {images.length === 0 ? (
-                        <span className="text-red-600 font-bold">* (Required if no photos)</span>
+                        <span className="text-red-500 font-bold">* (Required if no photos)</span>
                       ) : (
                         <span className="text-gray-400 font-normal">(Optional)</span>
                       )}
@@ -1456,7 +1456,7 @@ function PostPageContent() {
                     <span className={`text-[10px] font-bold ${
                       images.length === 0 && remarks.trim().length < 15 ? 'text-amber-600' : 'text-emerald-600'
                     }`}>
-                      {remarks.trim().length} chars {images.length === 0 && remarks.trim().length < 15 ? '(min 15 required)' : ''}
+                      {remarks.trim().length} chars {images.length === 0 && remarks.trim().length < 15 ? '(min 15)' : '✓'}
                     </span>
                   </div>
                   <textarea
@@ -1464,33 +1464,30 @@ function PostPageContent() {
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder="e.g. 2nd floor, sunny balcony, 24/7 water supply, gate closes at 10 PM."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none resize-none leading-relaxed"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none resize-none leading-relaxed"
                   />
                 </div>
 
                 {/* Video Tour Link (TikTok, Facebook, YouTube, Reels) */}
-                <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] space-y-2">
+                <div className="p-3 sm:p-3.5 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-[#263445] flex items-center gap-1.5">
-                      <Video className="w-4 h-4 text-[#FF8500]" />
-                      <span>Property Video Walkthrough Link</span>
+                      <Video className="w-3.5 h-3.5 text-[#FF8500]" />
+                      <span>Video Tour Link</span>
                       <span className="text-gray-400 font-normal">(Optional)</span>
                     </label>
-                    <span className="text-[10px] text-gray-500 font-medium">TikTok • Facebook • YouTube</span>
+                    <span className="text-[10px] text-gray-400 font-medium">TikTok • Facebook • YouTube</span>
                   </div>
-                  <p className="text-[11px] text-gray-500">
-                    Paste your video link from TikTok, Facebook Reel, or YouTube. Seekers can tap to watch the full room walkthrough directly on your social page!
-                  </p>
                   <div className="flex rounded-xl border border-[#DDE3EA] focus-within:border-[#073B70] overflow-hidden bg-white shadow-2xs">
-                    <span className="px-3 py-2 text-xs font-bold text-gray-400 bg-gray-50 border-r border-[#DDE3EA] select-none flex items-center">
+                    <span className="px-2.5 py-2 text-xs font-bold text-gray-400 bg-gray-50 border-r border-[#DDE3EA] select-none flex items-center">
                       🔗
                     </span>
                     <input
                       type="url"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
-                      placeholder="Paste link: tiktok.com/@user/video/... or fb.watch/... or youtu.be/..."
-                      className="w-full px-3 py-2.5 text-xs sm:text-sm text-[#263445] outline-none"
+                      placeholder="tiktok.com/... or fb.watch/... or youtu.be/..."
+                      className="w-full px-3 py-2 text-xs sm:text-sm text-[#263445] outline-none"
                     />
                   </div>
                   {videoUrl.trim() && (
