@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Listing } from '@/types';
@@ -75,6 +75,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
   const scrollLeftRef = useRef(0);
+  const [toggledItemFee, setToggledItemFee] = useState<string | null>(null);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!scrollRef.current) return;
@@ -200,15 +201,27 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
                 </span>
               </div>
 
-              {/* Service Charge Badge Top-Right */}
-              <div className="absolute top-2.5 right-2.5">
+              {/* Service Charge Badge Top-Right (Switches to converted amount on hover or tap) */}
+              <div 
+                className="absolute top-2.5 right-2.5 z-10"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setToggledItemFee((prev: string | null) => (prev === item.id ? null : item.id));
+                }}
+              >
                 {item.commissionPercent === 0 ? (
                   <span className="bg-emerald-500/90 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm">
                     0% Free
                   </span>
                 ) : (
-                  <span className="bg-[#FF8500]/95 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm">
-                    {item.commissionPercent}% Fee
+                  <span 
+                    title="Click or hover to toggle between percentage and calculated fee"
+                    className="bg-[#FF8500]/95 hover:bg-[#e07500] text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm transition cursor-pointer select-none"
+                  >
+                    {toggledItemFee === item.id 
+                      ? formatPrice(item.commissionAmount || Math.round((item.price * item.commissionPercent) / 100), item.city)
+                      : `${item.commissionPercent}% Fee`}
                   </span>
                 )}
               </div>

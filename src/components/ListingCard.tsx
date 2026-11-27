@@ -95,6 +95,12 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  // Service fee toggle between percent and converted amount on hover/tap
+  const [showFeeAmount, setShowFeeAmount] = useState(false);
+  const [isFeeHovered, setIsFeeHovered] = useState(false);
+  const feeAmount = listing.commissionAmount || Math.round((listing.price * (listing.commissionPercent || 0)) / 100);
+  const isDisplayingAmount = showFeeAmount || isFeeHovered;
+
   // Public Q&A Modal State
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
   const [comments, setComments] = useState<ListingComment[]>(
@@ -268,21 +274,38 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           </div>
         </div>
 
-        {/* Customer-Facing Service Charge Badge */}
+        {/* Customer-Facing Service Charge Badge (Switches to converted amount on hover or tap) */}
         <div className="flex flex-col items-end flex-shrink-0">
           {listing.commissionPercent === 0 ? (
             <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl text-xs font-bold text-[#1E9E5A] shadow-2xs">
               <Check className="w-3.5 h-3.5 text-[#1E9E5A]" />
-              <span>0%</span>
+              <span>0% Free</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1 bg-[#FFF8F0] border border-[#FF8500]/30 px-2.5 py-1 rounded-xl text-xs font-bold text-[#073B70] shadow-2xs">
-              <Coins className="w-3.5 h-3.5 text-[#FF8500]" />
-              <span>{listing.commissionPercent}% Fee</span>
-            </div>
+            <button
+              type="button"
+              onMouseEnter={() => setIsFeeHovered(true)}
+              onMouseLeave={() => setIsFeeHovered(false)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowFeeAmount((prev) => !prev);
+              }}
+              className="inline-flex items-center gap-1 bg-[#FFF8F0] hover:bg-[#FFEED9] border border-[#FF8500]/30 hover:border-[#FF8500] px-2.5 py-1 rounded-xl text-xs font-bold text-[#073B70] shadow-2xs transition-all active:scale-95 cursor-pointer"
+              title={`Click or hover to toggle between ${listing.commissionPercent}% and ${formatPrice(feeAmount, listing.city)}`}
+            >
+              <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+              <span className="transition-all duration-200">
+                {isDisplayingAmount ? formatPrice(feeAmount, listing.city) : `${listing.commissionPercent}% Fee`}
+              </span>
+            </button>
           )}
-          <span className="text-[10px] text-gray-400 font-medium mt-0.5 pr-0.5">
-            {listing.commissionPercent === 0 ? 'Direct deal (Free)' : 'One-Time service fee'}
+          <span className="text-[10px] text-gray-400 font-medium mt-0.5 pr-0.5 select-none">
+            {listing.commissionPercent === 0 
+              ? 'Direct deal (Free)' 
+              : isDisplayingAmount 
+              ? `${listing.commissionPercent}% one-time fee` 
+              : 'One-Time service fee'}
           </span>
         </div>
 
