@@ -1,6 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
 import { 
   Search, 
   MapPin, 
@@ -9,11 +11,20 @@ import {
   ShieldCheck, 
   Check, 
   ChevronDown,
-  Coins
+  Coins,
+  ArrowLeft,
+  X,
+  Store,
+  Home,
+  Briefcase,
+  Sparkles,
+  ExternalLink
 } from 'lucide-react';
-import { CITIES_BY_COUNTRY } from '@/data/starterAreas';
+import { CITIES_BY_COUNTRY, STARTER_AREAS } from '@/data/starterAreas';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
 import { getRoomCategoriesForCountry } from '@/data/roomCategories';
+import { Listing } from '@/types';
+
 export { CITIES_BY_COUNTRY };
 
 export type SortOption = 'newest' | 'price_asc' | 'price_desc' | 'popular';
@@ -33,28 +44,10 @@ interface FeedFilterProps {
   verifiedOnly: boolean;
   onVerifiedOnlyToggle: () => void;
   activeTab: 'all' | 'room' | 'job' | 'thought';
+  isSearchActive?: boolean;
+  onSearchActiveChange?: (active: boolean) => void;
+  listings?: Listing[];
 }
-
-const ROOM_CATEGORIES = [
-  'All Rooms',
-  'Single Room',
-  '1BHK Flat',
-  '2BHK Flat',
-  '3BHK Flat',
-  'Apartment',
-  'Shutter',
-  'Hostel/PG Bed',
-];
-
-const JOB_CATEGORIES = [
-  'All Jobs',
-  'Hospitality',
-  'Retail',
-  'IT',
-  'Teaching/Tuition',
-  'Delivery',
-  'Office',
-];
 
 const THOUGHT_CATEGORIES = [
   'All Thoughts',
@@ -80,7 +73,39 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   verifiedOnly,
   onVerifiedOnlyToggle,
   activeTab,
+  isSearchActive: controlledSearchActive,
+  onSearchActiveChange,
+  listings = [],
 }) => {
+  const [internalSearchActive, setInternalSearchActive] = useState(false);
+  const isSearchActive = controlledSearchActive !== undefined ? controlledSearchActive : internalSearchActive;
+
+  const activeInputRef = useRef<HTMLInputElement>(null);
+
+  const openSearch = () => {
+    setInternalSearchActive(true);
+    onSearchActiveChange?.(true);
+    setTimeout(() => {
+      activeInputRef.current?.focus();
+    }, 50);
+  };
+
+  const closeSearch = () => {
+    setInternalSearchActive(false);
+    onSearchActiveChange?.(false);
+  };
+
+  // Close on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isSearchActive) {
+        closeSearch();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSearchActive]);
+
   const cities = CITIES_BY_COUNTRY[currentCountry] || CITIES_BY_COUNTRY['Nepal'];
 
   const categories = activeTab === 'job' 
@@ -106,116 +131,463 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
     }
   };
 
-  return (
-    <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2.5 sm:p-3 shadow-xs mb-4 space-y-2.5">
-      
-      {/* ATTACHED UNIFIED SEARCH & FILTER BAR */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1 sm:p-1.5 gap-1.5 focus-within:border-[#073B70] transition shadow-2xs">
-        
-        {/* 1. Free-Text Search Input */}
-        <div className="relative flex-1 flex items-center min-w-0">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search tole, area, title (e.g. Baneshwor, कोठा)..."
-            className="w-full pl-9 pr-2 py-1.5 sm:py-2 bg-transparent text-xs sm:text-sm font-medium text-[#263445] outline-none placeholder-gray-400"
-          />
-        </div>
+  const formatCurrencyPrice = (price: number, city: string, country?: string) => {
+    if (['Delhi NCR', 'Bengaluru', 'Mumbai', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(city) || country === 'India') return `₹${price.toLocaleString()}`;
+    if (['Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'].includes(city) || country === 'South Korea') return `₩${price.toLocaleString()}`;
+    if (['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'].includes(city) || country === 'Japan') return `¥${price.toLocaleString()}`;
+    return `NPR ${price.toLocaleString()}`;
+  };
 
-        {/* Action Controls Group: Seamlessly Aligned */}
-        <div className="flex items-center gap-1.5 border-t sm:border-t-0 sm:border-l border-gray-100 pt-1.5 sm:pt-0 sm:pl-2 w-full sm:w-auto">
-          
-          {/* 2. City Selector Pill (Edge-to-Edge Aligned) */}
-          <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
-            <div className="flex items-center gap-1 min-w-0 pointer-events-none">
-              <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
-              <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
+  // Instant matching listings for the live search drawer
+  const liveMatchingListings = useMemo(() => {
+    if (!listings || listings.length === 0) return [];
+    if (!searchQuery.trim()) return listings.slice(0, 6);
+    const q = searchQuery.toLowerCase().trim();
+    return listings
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.area.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          (item.landmark && item.landmark.toLowerCase().includes(q))
+      )
+      .slice(0, 8);
+  }, [listings, searchQuery]);
+
+  // Matching neighborhood/area suggestions from STARTER_AREAS
+  const matchingAreas = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return STARTER_AREAS.filter(
+      (a) =>
+        a.country.toLowerCase() === currentCountry.toLowerCase() &&
+        (selectedCity === 'All Cities' || a.city.toLowerCase() === selectedCity.toLowerCase()) &&
+        (a.nameEn.toLowerCase().includes(q) ||
+          (a.nameNe && a.nameNe.includes(q)) ||
+          (a.aliases && a.aliases.toLowerCase().includes(q)))
+    ).slice(0, 6);
+  }, [searchQuery, currentCountry, selectedCity]);
+
+  // Popular starter areas for zero-query state
+  const popularStarterAreas = useMemo(() => {
+    return STARTER_AREAS.filter(
+      (a) =>
+        a.country.toLowerCase() === currentCountry.toLowerCase() &&
+        (selectedCity === 'All Cities' || a.city.toLowerCase() === selectedCity.toLowerCase())
+    ).slice(0, 6);
+  }, [currentCountry, selectedCity]);
+
+  return (
+    <>
+      {/* =========================================================================
+          1. ACTIVE TOP-PINNED SEARCH BAR (Shown when Search is Active)
+         ========================================================================= */}
+      {isSearchActive && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#DDE3EA] shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3">
+            
+            {/* Back button to cleanly exit search mode */}
+            <button
+              type="button"
+              onClick={closeSearch}
+              className="p-2 -ml-1 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] transition shrink-0 cursor-pointer"
+              title="Close search and restore navigation"
+              aria-label="Close search"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+
+            {/* Top-Docked Search Input */}
+            <div className="flex-1 relative flex items-center bg-[#F2F5F9] rounded-2xl border border-gray-300 focus-within:border-[#073B70] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#073B70]/10 transition shadow-2xs">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
+              <input
+                ref={activeInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={`Search rooms, flats, jobs or areas in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`}
+                className="w-full pl-10 pr-9 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-[#263445] outline-none bg-transparent placeholder-gray-400"
+                autoFocus
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="absolute right-3 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition cursor-pointer"
+                  title="Clear search text"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* City selector attached in pinned bar */}
+            <div className="relative inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 px-2 sm:px-2.5 h-9 rounded-xl transition cursor-pointer shrink-0">
+              <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 pointer-events-none" />
+              <span className="text-xs font-bold text-[#073B70] max-w-[70px] sm:max-w-[105px] truncate pointer-events-none">
                 {selectedCity}
               </span>
+              <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+              <select
+                value={selectedCity}
+                onChange={(e) => onCityChange(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              >
+                {cities.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
             </div>
-            <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
-            <select
-              value={selectedCity}
-              onChange={(e) => onCityChange(e.target.value)}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
-            >
-              {cities.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-            </select>
-          </div>
 
-          {/* 3. Service Charge Filter Dropdown Attached (Edge-to-Edge Aligned) */}
-          <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
-            <div className="flex items-center gap-1 min-w-0 pointer-events-none">
-              <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
-              <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
-                {getServiceChargeLabel(commissionFilter)}
+            {/* Cancel text button */}
+            <button
+              type="button"
+              onClick={closeSearch}
+              className="text-xs font-bold text-gray-600 hover:text-[#073B70] px-1 sm:px-2 py-1.5 transition cursor-pointer shrink-0"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          2. LIVE SEARCHED ITEMS OVERLAY DRAWER (Below Pinned Top Bar)
+         ========================================================================= */}
+      {isSearchActive && (
+        <div 
+          className="fixed inset-0 top-[52px] sm:top-[60px] z-40 bg-black/55 backdrop-blur-xs flex flex-col items-center justify-start overflow-y-auto p-2 sm:p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeSearch();
+          }}
+        >
+          <div 
+            className="max-w-3xl w-full bg-white rounded-3xl shadow-2xl border border-[#DDE3EA] overflow-hidden my-1 sm:my-3 max-h-[82vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drawer Header */}
+            <div className="p-3 sm:p-4 border-b border-[#F2F5F9] flex items-center justify-between gap-2 bg-[#F8FAFC]">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#FF8500]" />
+                <span className="text-xs sm:text-sm font-black text-[#073B70]">
+                  {searchQuery.trim() 
+                    ? `Live Results for "${searchQuery}"` 
+                    : `Popular in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}`}
+                </span>
+              </div>
+              <span className="text-[11px] font-bold text-gray-500 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
+                {liveMatchingListings.length} found
               </span>
             </div>
-            <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
-            <select
-              value={commissionFilter}
-              onChange={(e) => onCommissionFilterChange(e.target.value)}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
-            >
-              <option value="all">All Service Charges</option>
-              <option value="0">0% (Free)</option>
-              <option value="low">Up to 10%</option>
-              <option value="mid">10% – 20%</option>
-              <option value="high">20%+</option>
-            </select>
+
+            {/* Scrollable Content Body */}
+            <div className="p-3 sm:p-4 overflow-y-auto space-y-4 flex-1">
+              
+              {/* AREA MATCH SUGGESTIONS CHIPS */}
+              {matchingAreas.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                    Matching Neighborhoods &amp; Toles
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {matchingAreas.map((area) => (
+                      <button
+                        key={`${area.city}-${area.nameEn}`}
+                        type="button"
+                        onClick={() => {
+                          onSearchChange(area.nameEn);
+                          if (selectedCity === 'All Cities' && area.city) {
+                            onCityChange(area.city);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#073B70] border border-blue-200 text-xs font-bold transition active:scale-95 cursor-pointer"
+                      >
+                        <MapPin className="w-3 h-3 text-[#FF8500]" />
+                        <span>{area.nameEn}</span>
+                        <span className="text-[10px] text-gray-500">({area.city})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ZERO QUERY: POPULAR AREAS & SEARCH SUGGESTIONS */}
+              {!searchQuery.trim() && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                      Explore Top Neighborhoods in {selectedCity}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {popularStarterAreas.map((area) => (
+                        <button
+                          key={`${area.city}-${area.nameEn}`}
+                          type="button"
+                          onClick={() => onSearchChange(area.nameEn)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 text-[#263445] border border-gray-200 text-xs font-bold transition cursor-pointer"
+                        >
+                          <MapPin className="w-3 h-3 text-[#FF8500]" />
+                          <span>{area.nameEn}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Popular Category Shortcuts */}
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                      Quick Category Searches
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Single Room', '1BHK Flat', '2BHK Flat', '0% Service Charge', 'Hospitality', 'Verified Only'].map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            if (tag === '0% Service Charge') {
+                              onCommissionFilterChange('0');
+                              closeSearch();
+                            } else if (tag === 'Verified Only') {
+                              onVerifiedOnlyToggle();
+                              closeSearch();
+                            } else {
+                              onSearchChange(tag);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-xl bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition cursor-pointer"
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* LIVE MATCHING LISTINGS LIST */}
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                  {searchQuery.trim() ? 'Matching Listings Preview' : 'Latest Available Listings'}
+                </span>
+
+                {liveMatchingListings.length === 0 ? (
+                  <div className="p-8 text-center space-y-2 bg-[#F8FAFC] rounded-2xl border border-dashed border-gray-300">
+                    <Search className="w-8 h-8 text-gray-300 mx-auto" />
+                    <h4 className="text-sm font-bold text-[#073B70]">No listings found</h4>
+                    <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                      No matching properties or jobs found for &ldquo;{searchQuery}&rdquo; in {selectedCity}. Try checking spelling or searching a broader tole.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onSearchChange('')}
+                      className="mt-2 px-3 py-1.5 rounded-xl bg-[#073B70] text-white text-xs font-bold transition shadow-2xs"
+                    >
+                      Clear Search Query
+                    </button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {liveMatchingListings.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/listing/${item.id}`}
+                        onClick={() => {
+                          if (typeof window !== 'undefined') {
+                            sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                            sessionStorage.setItem('roomandjob_last_listing_id', item.id);
+                          }
+                          closeSearch();
+                        }}
+                        className="p-2.5 sm:p-3 rounded-2xl hover:bg-[#F2F5F9] transition flex items-center justify-between gap-3 group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {/* 48x48 Thumbnail */}
+                          <div className="relative w-12 h-12 rounded-xl bg-gray-100 overflow-hidden shrink-0 border border-gray-200">
+                            {item.images?.[0] ? (
+                              <Image
+                                src={item.images[0]}
+                                alt={item.title}
+                                fill
+                                sizes="48px"
+                                unoptimized={Boolean(item.images[0]?.startsWith('data:'))}
+                                className="object-cover group-hover:scale-105 transition duration-200 pointer-events-none"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                {item.type === 'room' ? <Home className="w-5 h-5" /> : <Briefcase className="w-5 h-5" />}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Details */}
+                          <div className="min-w-0">
+                            <h4 className="text-xs sm:text-sm font-bold text-[#263445] group-hover:text-[#073B70] transition-colors truncate">
+                              {item.title}
+                            </h4>
+                            <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5 flex-wrap">
+                              <span className="flex items-center gap-0.5 font-medium text-gray-600">
+                                <MapPin className="w-3 h-3 text-[#FF8500]" />
+                                {item.area}, {item.city}
+                              </span>
+                              <span>•</span>
+                              <span className="font-semibold text-gray-700">
+                                {item.category}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right: Price & View CTA */}
+                        <div className="text-right shrink-0">
+                          <span className="text-xs sm:text-sm font-black text-[#073B70] block">
+                            {formatCurrencyPrice(item.price, item.city, item.country)}
+                          </span>
+                          <span className="text-[10px] text-gray-400 block">
+                            /{item.pricePeriod || 'month'}
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* Drawer Footer CTA */}
+            <div className="p-3 border-t border-[#F2F5F9] bg-gray-50 flex items-center justify-between text-xs">
+              <span className="text-gray-500">
+                Press <strong>Esc</strong> or tap outside to close
+              </span>
+              <button
+                type="button"
+                onClick={closeSearch}
+                className="px-4 py-1.5 rounded-xl bg-[#073B70] text-white font-bold hover:bg-[#052A50] transition shadow-2xs"
+              >
+                Apply to Feed
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          3. INLINE FEED SEARCH & FILTER BAR (Standard Page Flow)
+         ========================================================================= */}
+      <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2.5 sm:p-3 shadow-xs mb-4 space-y-2.5">
+        
+        {/* ATTACHED UNIFIED SEARCH & FILTER BAR */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1 sm:p-1.5 gap-1.5 focus-within:border-[#073B70] transition shadow-2xs">
+          
+          {/* 1. Free-Text Search Input (Tapping opens active mode) */}
+          <div className="relative flex-1 flex items-center min-w-0">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              onFocus={openSearch}
+              onClick={openSearch}
+              placeholder="Search tole, area, title (e.g. Baneshwor, कोठा)..."
+              className="w-full pl-9 pr-2 py-1.5 sm:py-2 bg-transparent text-xs sm:text-sm font-medium text-[#263445] outline-none placeholder-gray-400 cursor-text"
+            />
           </div>
 
-          {/* 4. Verified Only Pill Attached */}
-          <button
-            type="button"
-            onClick={onVerifiedOnlyToggle}
-            className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-8 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
-              verifiedOnly
-                ? 'bg-[#1E9E5A] text-white shadow-2xs'
-                : 'bg-[#F2F5F9] border border-gray-200 text-gray-700 hover:border-[#073B70]'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />
-            <span className="hidden xs:inline">Verified</span>
-            {verifiedOnly && <Check className="w-3 h-3 shrink-0" />}
-          </button>
+          {/* Action Controls Group: Seamlessly Aligned */}
+          <div className="flex items-center gap-1.5 border-t sm:border-t-0 sm:border-l border-gray-100 pt-1.5 sm:pt-0 sm:pl-2 w-full sm:w-auto">
+            
+            {/* 2. City Selector Pill (Edge-to-Edge Aligned) */}
+            <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
+              <div className="flex items-center gap-1 min-w-0 pointer-events-none">
+                <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
+                  {selectedCity}
+                </span>
+              </div>
+              <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+              <select
+                value={selectedCity}
+                onChange={(e) => onCityChange(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
+              >
+                {cities.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 3. Service Charge Filter Dropdown Attached (Edge-to-Edge Aligned) */}
+            <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
+              <div className="flex items-center gap-1 min-w-0 pointer-events-none">
+                <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
+                  {getServiceChargeLabel(commissionFilter)}
+                </span>
+              </div>
+              <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+              <select
+                value={commissionFilter}
+                onChange={(e) => onCommissionFilterChange(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
+              >
+                <option value="all">All Service Charges</option>
+                <option value="0">0% (Free)</option>
+                <option value="low">Up to 10%</option>
+                <option value="mid">10% – 20%</option>
+                <option value="high">20%+</option>
+              </select>
+            </div>
+
+            {/* 4. Verified Only Pill Attached */}
+            <button
+              type="button"
+              onClick={onVerifiedOnlyToggle}
+              className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-8 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+                verifiedOnly
+                  ? 'bg-[#1E9E5A] text-white shadow-2xs'
+                  : 'bg-[#F2F5F9] border border-gray-200 text-gray-700 hover:border-[#073B70]'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />
+              <span className="hidden xs:inline">Verified</span>
+              {verifiedOnly && <Check className="w-3 h-3 shrink-0" />}
+            </button>
+          </div>
+
+        </div>
+
+        {/* HORIZONTAL CATEGORY PILLS (Swipeable) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 -mx-3 px-3 sm:mx-0 sm:px-0 scrollbar-none touch-pan-x">
+          <span className="text-xs font-bold text-gray-400 flex items-center gap-1 pr-1 flex-shrink-0">
+            <SlidersHorizontal className="w-3 h-3" />
+          </span>
+          {categories.map((cat) => {
+            const isSelected =
+              selectedCategory === cat ||
+              (cat.startsWith('All') && !selectedCategory);
+            return (
+              <button
+                key={cat}
+                onClick={() =>
+                  onCategoryChange(cat.startsWith('All') ? '' : cat)
+                }
+                className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition flex-shrink-0 cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#073B70] text-white shadow-xs'
+                    : 'bg-[#F2F5F9] text-[#263445] hover:bg-[#DDE3EA]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
 
       </div>
-
-      {/* HORIZONTAL CATEGORY PILLS (Swipeable) */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 -mx-3 px-3 sm:mx-0 sm:px-0 overscroll-x-contain scrollbar-none">
-        <span className="text-xs font-bold text-gray-400 flex items-center gap-1 pr-1 flex-shrink-0">
-          <SlidersHorizontal className="w-3 h-3" />
-        </span>
-        {categories.map((cat) => {
-          const isSelected =
-            selectedCategory === cat ||
-            (cat.startsWith('All') && !selectedCategory);
-          return (
-            <button
-              key={cat}
-              onClick={() =>
-                onCategoryChange(cat.startsWith('All') ? '' : cat)
-              }
-              className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition flex-shrink-0 ${
-                isSelected
-                  ? 'bg-[#073B70] text-white shadow-xs'
-                  : 'bg-[#F2F5F9] text-[#263445] hover:bg-[#DDE3EA]'
-              }`}
-            >
-              {cat}
-            </button>
-          );
-        })}
-      </div>
-
-    </div>
+    </>
   );
 };

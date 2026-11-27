@@ -35,6 +35,7 @@ export default function HomePage() {
   const [commissionFilter, setCommissionFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
+  const [isSearchActive, setIsSearchActive] = useState<boolean>(false);
   const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState<boolean>(false);
   const [allListings, setAllListings] = useState<Listing[]>(MOCK_LISTINGS);
 
@@ -274,6 +275,7 @@ export default function HomePage() {
         onSelectCountry={handleCountryChange}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        isSearchActive={isSearchActive}
       />
 
       {/* Main Content Area */}
@@ -316,6 +318,9 @@ export default function HomePage() {
             verifiedOnly={verifiedOnly}
             onVerifiedOnlyToggle={() => setVerifiedOnly(!verifiedOnly)}
             activeTab={activeTab}
+            isSearchActive={isSearchActive}
+            onSearchActiveChange={setIsSearchActive}
+            listings={filteredListings}
           />
         </div>
 

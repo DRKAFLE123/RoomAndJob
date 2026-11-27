@@ -60,6 +60,7 @@ interface NavbarProps {
   activeTab: 'all' | 'room' | 'job' | 'thought';
   onSelectTab: (tab: 'all' | 'room' | 'job' | 'thought') => void;
   hideBottomNav?: boolean;
+  isSearchActive?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -68,6 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   onSelectTab,
   hideBottomNav = false,
+  isSearchActive = false,
 }) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -147,6 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [isAnyMenuOpen]);
 
   const selectedCountryObj = COUNTRIES.find((c) => c.name === currentCountry) || COUNTRIES[0];
+  const shouldShowNavbar = isNavbarVisible && !isSearchActive;
 
   const handlePostClick = () => {
     if (!user) {
@@ -160,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {/* TOP DESKTOP & MOBILE HEADER */}
       <header className={`sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#DDE3EA] shadow-xs transition-transform duration-300 ease-in-out ${
-        isNavbarVisible ? 'translate-y-0' : '-translate-y-full shadow-none'
+        shouldShowNavbar ? 'translate-y-0' : '-translate-y-full shadow-none pointer-events-none'
       }`}>
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
@@ -659,7 +662,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* MOBILE BOTTOM NAVIGATION BAR */}
       {!hideBottomNav && !pathname?.startsWith('/listing/') && (
         <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-2 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg transition-transform duration-300 ease-in-out ${
-          isNavbarVisible ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+          shouldShowNavbar ? 'translate-y-0' : 'translate-y-full pointer-events-none'
         }`}>
           <div className="flex items-center justify-around max-w-md mx-auto">
             
