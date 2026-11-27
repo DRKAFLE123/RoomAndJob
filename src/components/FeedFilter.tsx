@@ -189,7 +189,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
       </div>
 
       {/* HORIZONTAL CATEGORY PILLS (Swipeable) */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 -mx-3 px-3 sm:mx-0 sm:px-0 touch-pan-x scrollbar-none">
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 -mx-3 px-3 sm:mx-0 sm:px-0 overscroll-x-contain scrollbar-none">
         <span className="text-xs font-bold text-gray-400 flex items-center gap-1 pr-1 flex-shrink-0">
           <SlidersHorizontal className="w-3 h-3" />
         </span>

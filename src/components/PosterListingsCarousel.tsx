@@ -146,7 +146,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
       {/* Swipeable Horizontal Track */}
       <div
         ref={scrollRef}
-        className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-mandatory py-1 -mx-4 px-4 sm:mx-0 sm:px-0 touch-pan-x"
+        className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-mandatory py-1 -mx-4 px-4 sm:mx-0 sm:px-0 overscroll-x-contain"
       >
         {posterListings.map((item) => (
           <article

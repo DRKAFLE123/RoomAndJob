@@ -136,7 +136,7 @@ export const ListingSlider: React.FC<ListingSliderProps> = ({
       {/* Horizontal Swipeable Track */}
       <div
         ref={trackRef}
-        className="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-mandatory py-2 -mx-4 px-4 sm:mx-0 sm:px-0 touch-pan-x"
+        className="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-mandatory py-2 -mx-4 px-4 sm:mx-0 sm:px-0 overscroll-x-contain"
       >
         {listings.map((item) => (
           <div

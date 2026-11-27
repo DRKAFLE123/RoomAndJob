@@ -94,6 +94,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   const [savesCount, setSavesCount] = useState<number>(initialSaves);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const lastTapRef = useRef<number>(0);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -107,10 +108,27 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
     setTimeout(() => setShowHeartBurst(false), 800);
   };
 
+  const handleImageTouchStart = (e: React.TouchEvent) => {
+    if (e.touches && e.touches.length > 0) {
+      touchStartPosRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
+    }
+  };
+
   const handleImageTouchEnd = (e: React.TouchEvent) => {
+    // If user dragged finger more than 10px, they are scrolling the page or carousel, not tapping!
+    if (e.changedTouches && e.changedTouches.length > 0 && touchStartPosRef.current) {
+      const dx = Math.abs(e.changedTouches[0].clientX - touchStartPosRef.current.x);
+      const dy = Math.abs(e.changedTouches[0].clientY - touchStartPosRef.current.y);
+      if (dx > 10 || dy > 10) {
+        return;
+      }
+    }
+
     const now = Date.now();
     if (now - lastTapRef.current < 320) {
-      e.preventDefault();
       triggerHeartBurst();
     }
     lastTapRef.current = now;
@@ -308,6 +326,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
       {/* 2. CARD IMAGE WITH BEAUTIFUL OVERLAYS */}
       <div 
         className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none"
+        onTouchStart={handleImageTouchStart}
         onTouchEnd={handleImageTouchEnd}
         onDoubleClick={(e) => {
           e.preventDefault();
