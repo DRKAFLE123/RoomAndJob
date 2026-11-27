@@ -178,20 +178,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="relative">
                 <button
                   onClick={() => setIsCountryOpen(!isCountryOpen)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] text-xs font-bold transition shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] text-xs font-bold transition shadow-2xs cursor-pointer"
                   title={`Selected Country: ${selectedCountryObj.name} (${selectedCountryObj.code})`}
                 >
                   <img 
                     src={selectedCountryObj.flagUrl} 
-                    alt={selectedCountryObj.flag} 
+                    alt={selectedCountryObj.name} 
                     className="w-4 h-3 object-contain rounded-xs shadow-2xs shrink-0"
-                    onError={(e) => {
-                      // Fallback if image blocked
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
                   />
-                  <span className="text-sm leading-none sm:hidden">{selectedCountryObj.flag}</span>
-                  <span className="font-black text-xs text-[#073B70] tracking-wide">{selectedCountryObj.code}</span>
+                  <span className="hidden sm:inline font-black text-xs text-[#073B70] tracking-wide">
+                    {selectedCountryObj.code}
+                  </span>
                   <ChevronDown className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
                 </button>
 
