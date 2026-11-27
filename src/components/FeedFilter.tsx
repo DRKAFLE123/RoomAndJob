@@ -422,13 +422,13 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
          ========================================================================= */}
       {isSearchActive && (
         <div 
-          className="fixed inset-0 top-[52px] sm:top-[60px] z-40 bg-black/55 backdrop-blur-xs flex flex-col items-center justify-start overflow-y-auto p-2 sm:p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 top-[52px] sm:top-[60px] z-40 bg-black/55 backdrop-blur-xs flex flex-col items-center justify-start overflow-y-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-3 animate-in fade-in duration-150"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeSearch();
           }}
         >
           <div 
-            className="max-w-3xl w-full bg-white rounded-3xl shadow-2xl border border-[#DDE3EA] overflow-hidden my-1 sm:my-3 max-h-[82vh] flex flex-col"
+            className="max-w-7xl w-full bg-white rounded-3xl shadow-2xl border border-[#DDE3EA] overflow-hidden my-1 sm:my-2 max-h-[82vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drawer Header */}
@@ -648,7 +648,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="divide-y divide-gray-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-2.5">
                     {liveMatchingListings.map((item) => (
                       <Link
                         key={item.id}
@@ -661,7 +661,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           addRecentSearch(item.title);
                           closeSearch();
                         }}
-                        className="p-2.5 sm:p-3 rounded-2xl hover:bg-[#F2F5F9] transition flex items-center justify-between gap-3 group cursor-pointer"
+                        className="p-2.5 sm:p-3 rounded-2xl bg-white hover:bg-[#F2F5F9] border border-gray-100 hover:border-gray-200 transition flex items-center justify-between gap-3 group cursor-pointer shadow-2xs hover:shadow-xs"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           {/* 48x48 Thumbnail */}
@@ -683,17 +683,17 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           </div>
 
                           {/* Details */}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <h4 className="text-xs sm:text-sm font-bold text-[#263445] group-hover:text-[#073B70] transition-colors truncate">
                               {item.title}
                             </h4>
-                            <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5 flex-wrap">
-                              <span className="flex items-center gap-0.5 font-medium text-gray-600">
-                                <MapPin className="w-3 h-3 text-[#FF8500]" />
-                                {item.area}, {item.city}
+                            <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5 flex-wrap">
+                              <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate">
+                                <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
+                                <span>{item.area}, {item.city}</span>
                               </span>
-                              <span>•</span>
-                              <span className="font-semibold text-gray-700">
+                              <span className="text-gray-300">•</span>
+                              <span className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.2 rounded text-[10px]">
                                 {item.category}
                               </span>
                             </div>
@@ -705,7 +705,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           <span className="text-xs sm:text-sm font-black text-[#073B70] block">
                             {formatCurrencyPrice(item.price, item.city, item.country)}
                           </span>
-                          <span className="text-[10px] text-gray-400 block">
+                          <span className="text-[10px] text-gray-400 block font-medium">
                             /{item.pricePeriod || 'month'}
                           </span>
                         </div>
