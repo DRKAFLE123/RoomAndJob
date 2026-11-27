@@ -160,7 +160,12 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
       return;
     }
 
-    const rawPhone = listing.posterPhone || '+9779841234567';
+    const rawPhone = listing.posterPhone || '';
+    if (!rawPhone) {
+      setToastMsg('Phone number not provided by poster. Please ask in Q&A.');
+      setTimeout(() => setToastMsg(null), 3000);
+      return;
+    }
     const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
     const itemType = listing.type === 'room' ? 'room' : 'job';
     const prefilledMsg = `Namaste! I saw your ${itemType} '${listing.title}' on RoomAndJob (ID #${listing.id}). Is it still available?`;
