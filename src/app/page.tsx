@@ -33,6 +33,7 @@ export default function HomePage() {
   const [selectedCity, setSelectedCity] = useState<string>('All Cities');
   const [activeTab, setActiveTab] = useState<'all' | 'room' | 'job' | 'thought'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [committedSearchQuery, setCommittedSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [commissionFilter, setCommissionFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -227,9 +228,9 @@ export default function HomePage() {
       // Category matching
       const catMatches = !selectedCategory || item.category === selectedCategory;
 
-      // Search query matching (area, title, category, landmark)
-      const q = searchQuery.toLowerCase();
-      const searchMatches = !searchQuery || 
+      // Search query matching (area, title, category, landmark) for committed main feed
+      const q = (committedSearchQuery || '').toLowerCase().trim();
+      const searchMatches = !q || 
         item.title.toLowerCase().includes(q) ||
         item.area.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
@@ -266,15 +267,15 @@ export default function HomePage() {
       }
       return 0; // default newest
     });
-  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, searchQuery, verifiedOnly, commissionFilter, sortBy]);
+  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, committedSearchQuery, verifiedOnly, commissionFilter, sortBy]);
 
-  // Search Results Mode is active whenever user commits a search keyword
-  const isSearchMode = Boolean(searchQuery.trim());
+  // Search Results Mode is active ONLY AFTER user hits Enter, clicks Apply to Feed, or taps Search button
+  const isSearchMode = Boolean(committedSearchQuery.trim());
   const originScrollPosRef = React.useRef<number>(0);
 
   // Track start of search so Back button restores exact origin scroll position (like Google)
   const handleSearchChange = (q: string) => {
-    if (!searchQuery.trim() && q.trim()) {
+    if (!committedSearchQuery.trim() && q.trim()) {
       originScrollPosRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('roomandjob_search_origin_scroll', window.scrollY.toString());
@@ -283,7 +284,10 @@ export default function HomePage() {
     setSearchQuery(q);
   };
 
-  const handleSearchSubmit = (_query?: string) => {
+  const handleSearchSubmit = (query?: string) => {
+    const finalQuery = (query !== undefined ? query : searchQuery).trim();
+    if (!finalQuery) return;
+
     if (originScrollPosRef.current === 0 && typeof window !== 'undefined') {
       const saved = sessionStorage.getItem('roomandjob_search_origin_scroll');
       if (!saved) {
@@ -293,12 +297,16 @@ export default function HomePage() {
     if (typeof window !== 'undefined') {
       window.history.pushState({ isSearchMode: true }, '');
     }
+    setCommittedSearchQuery(finalQuery);
+    setSearchQuery(finalQuery);
+    setIsSearchActive(false);
     // Scroll directly to the top so the search bar docks and search results take 100% full screen
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Google-style Back Action: dismisses search, restores default feed & previous scroll position
   const handleBackToDefaultFeed = () => {
+    setCommittedSearchQuery('');
     setSearchQuery('');
     setSelectedCategory('');
     setVerifiedOnly(false);
@@ -313,13 +321,13 @@ export default function HomePage() {
   // Support mobile hardware & browser Back button to return to default feed
   useEffect(() => {
     const handlePopState = () => {
-      if (searchQuery.trim()) {
+      if (committedSearchQuery.trim()) {
         handleBackToDefaultFeed();
       }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [searchQuery]);
+  }, [committedSearchQuery]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
@@ -394,7 +402,7 @@ export default function HomePage() {
                 <span>Results for:</span>
               </span>
               <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xl bg-[#073B70] text-white text-xs font-black shadow-2xs">
-                <span>&ldquo;{searchQuery}&rdquo;</span>
+                <span>&ldquo;{committedSearchQuery}&rdquo;</span>
                 <button
                   type="button"
                   onClick={handleBackToDefaultFeed}

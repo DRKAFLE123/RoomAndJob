@@ -254,6 +254,15 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
     ).slice(0, 6);
   }, [searchQuery, currentCountry, selectedCity]);
 
+  // Recommended categories according to typed keywords
+  const recommendedCategories = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return categories.filter((cat) => 
+      !cat.startsWith('All') && cat.toLowerCase().includes(q)
+    ).slice(0, 6);
+  }, [searchQuery, categories]);
+
   // Popular starter areas for zero-query state
   const popularStarterAreas = useMemo(() => {
     return STARTER_AREAS.filter(
@@ -463,6 +472,34 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                         <MapPin className="w-3 h-3 text-[#FF8500]" />
                         <span>{area.nameEn}</span>
                         <span className="text-[10px] text-gray-500">({area.city})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* RECOMMENDED CATEGORIES ACCORDING TO TYPED KEYWORDS */}
+              {searchQuery.trim() && recommendedCategories.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                    Recommended Categories for &ldquo;{searchQuery}&rdquo;
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recommendedCategories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          onCategoryChange(cat);
+                          onSearchChange(cat);
+                          addRecentSearch(cat);
+                          closeSearch();
+                          onSearchSubmit?.(cat);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer"
+                      >
+                        <span>🏷️</span>
+                        <span>{cat}</span>
                       </button>
                     ))}
                   </div>
