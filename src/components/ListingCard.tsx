@@ -92,47 +92,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   const [isSaved, setIsSaved] = useState(false);
   const initialSaves = listing.savesCount ?? (Math.max(1, Math.floor(listing.likesCount * 0.6) + (parseInt(listing.id.slice(-2), 16) || 2) % 7));
   const [savesCount, setSavesCount] = useState<number>(initialSaves);
-  const [showHeartBurst, setShowHeartBurst] = useState(false);
-  const lastTapRef = useRef<number>(0);
-  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-
-  // Double-tap image to like
-  const triggerHeartBurst = () => {
-    if (!liked) {
-      setLikesCount((prev) => prev + 1);
-      setLiked(true);
-    }
-    setShowHeartBurst(true);
-    setTimeout(() => setShowHeartBurst(false), 800);
-  };
-
-  const handleImageTouchStart = (e: React.TouchEvent) => {
-    if (e.touches && e.touches.length > 0) {
-      touchStartPosRef.current = {
-        x: e.touches[0].clientX,
-        y: e.touches[0].clientY,
-      };
-    }
-  };
-
-  const handleImageTouchEnd = (e: React.TouchEvent) => {
-    // If user dragged finger more than 10px, they are scrolling the page or carousel, not tapping!
-    if (e.changedTouches && e.changedTouches.length > 0 && touchStartPosRef.current) {
-      const dx = Math.abs(e.changedTouches[0].clientX - touchStartPosRef.current.x);
-      const dy = Math.abs(e.changedTouches[0].clientY - touchStartPosRef.current.y);
-      if (dx > 10 || dy > 10) {
-        return;
-      }
-    }
-
-    const now = Date.now();
-    if (now - lastTapRef.current < 320) {
-      triggerHeartBurst();
-    }
-    lastTapRef.current = now;
-  };
 
   // Public Q&A Modal State
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
@@ -328,22 +289,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
       </div>
 
       {/* 2. CARD IMAGE WITH BEAUTIFUL OVERLAYS */}
-      <div 
-        className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none touch-pan-y"
-        onTouchStart={handleImageTouchStart}
-        onTouchEnd={handleImageTouchEnd}
-        onDoubleClick={(e) => {
-          e.preventDefault();
-          triggerHeartBurst();
-        }}
-      >
-        {/* Double-tap burst heart animation overlay */}
-        {showHeartBurst && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
-            <Heart className="w-16 h-16 fill-red-500 text-red-500 drop-shadow-xl scale-125 transition-transform animate-pulse" />
-          </div>
-        )}
-
+      <div className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none touch-pan-y">
         {/* Unavailable / Taken Property Badge */}
         {(listing.isUnavailable || listing.status === 'TAKEN') && (
           <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-20 pointer-events-none">

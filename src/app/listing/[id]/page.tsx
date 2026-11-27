@@ -172,23 +172,12 @@ export default function ListingDetailPage() {
   const [isSaved, setIsSaved] = useState(false);
   const initialSaves = listing.savesCount ?? (Math.max(1, Math.floor(listing.likesCount * 0.6) + (parseInt(listing.id.slice(-2), 16) || 2) % 7));
   const [savesCount, setSavesCount] = useState<number>(initialSaves);
-  const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [showContact, setShowContact] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
 
-  // Mobile touch swipe & double-tap to like state for photo gallery
+  // Mobile touch swipe state for photo gallery
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
-  const lastTapRef = React.useRef<number>(0);
-
-  const triggerHeartBurst = () => {
-    setShowHeartBurst(true);
-    if (!liked) {
-      setLikesCount(prev => prev + 1);
-      setLiked(true);
-    }
-    setTimeout(() => setShowHeartBurst(false), 800);
-  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null);
@@ -200,13 +189,6 @@ export default function ListingDetailPage() {
   };
 
   const handleTouchEnd = () => {
-    // Check for double-tap
-    const now = Date.now();
-    if (now - lastTapRef.current < 300) {
-      triggerHeartBurst();
-    }
-    lastTapRef.current = now;
-
     if (!touchStart || !touchEnd) return;
     const distance = touchStart - touchEnd;
     if (distance > 45 && activePhotoIndex < listing.images.length - 1) {
@@ -461,7 +443,6 @@ export default function ListingDetailPage() {
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                onDoubleClick={triggerHeartBurst}
                 className="relative w-full h-80 sm:h-96 bg-[#F2F5F9] select-none group"
               >
                 <Image
@@ -472,13 +453,6 @@ export default function ListingDetailPage() {
                   unoptimized={Boolean((listing.images[activePhotoIndex] || listing.images[0])?.startsWith('data:'))}
                   className="object-cover transition-all duration-300"
                 />
-
-                {/* Heart Burst on Double Tap */}
-                {showHeartBurst && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-50 fade-in duration-200">
-                    <Heart className="w-16 h-16 fill-red-500 text-red-500 drop-shadow-xl scale-125 transition-transform" />
-                  </div>
-                )}
 
                 {/* Watermark Logo */}
                 <div className="absolute bottom-4 right-4 bg-black/40 backdrop-blur-md px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
