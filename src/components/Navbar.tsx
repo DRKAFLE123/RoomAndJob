@@ -1049,7 +1049,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
 
               <a
-                href="https://wa.me/9779841234567?text=Hello%20RoomAndJob%20Support"
+                href="https://wa.me/?text=Hello%20RoomAndJob%20Support"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition"
