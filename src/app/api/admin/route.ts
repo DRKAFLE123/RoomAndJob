@@ -26,9 +26,9 @@ export async function GET() {
     ] = await Promise.all([
       prisma.user.count(),
       prisma.post.count(),
-      prisma.post.count({ where: { type: 'ROOM' } }),
-      prisma.post.count({ where: { type: 'JOB' } }),
-      prisma.post.count({ where: { type: 'THOUGHT' } }),
+      prisma.post.count({ where: { type: 'ROOM' as any } }),
+      prisma.post.count({ where: { type: 'JOB' as any } }),
+      prisma.post.count({ where: { type: 'THOUGHT' as any } }),
       prisma.user.findMany({
         take: 50,
         orderBy: { createdAt: 'desc' },
