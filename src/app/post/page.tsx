@@ -160,7 +160,7 @@ function PostPageContent() {
   const [category, setCategory] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
-  const [price, setPrice] = useState<string>('20000');
+  const [price, setPrice] = useState<string>('');
   const [deposit, setDeposit] = useState<string>('');
   const [commissionPercent, setCommissionPercent] = useState<number>(10);
   
@@ -168,7 +168,7 @@ function PostPageContent() {
   const [currentCountry, setCurrentCountry] = useState<'Nepal' | 'South Korea' | 'Japan'>('Nepal');
   const [city, setCity] = useState<string>('Kathmandu');
   const [areaInput, setAreaInput] = useState<string>('');
-  const [selectedArea, setSelectedArea] = useState<string>('Baneshwor');
+  const [selectedArea, setSelectedArea] = useState<string>('');
   const [landmark, setLandmark] = useState<string>('');
 
   // Sync country with localStorage if user previously selected in Navbar
@@ -886,13 +886,15 @@ function PostPageContent() {
                   </h1>
                 </div>
                 
-                {/* Live Commission Earner Callout */}
-                <div className="bg-[#FF8500]/15 border border-[#FF8500]/40 px-2.5 py-0.5 sm:py-1 rounded-xl text-right">
-                  <span className="text-[9px] text-gray-500 block uppercase font-bold leading-none">Earn</span>
-                  <span className="text-xs sm:text-sm font-black text-[#073B70] leading-tight">
-                    NPR {calculatedCommission.toLocaleString()}
-                  </span>
-                </div>
+                {/* Live Commission Earner Callout (Only shown when price entered) */}
+                {calculatedCommission > 0 && (
+                  <div className="bg-[#FF8500]/15 border border-[#FF8500]/40 px-2.5 py-0.5 sm:py-1 rounded-xl text-right animate-in fade-in">
+                    <span className="text-[9px] text-gray-500 block uppercase font-bold leading-none">Earn</span>
+                    <span className="text-xs sm:text-sm font-black text-[#073B70] leading-tight">
+                      NPR {calculatedCommission.toLocaleString()}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Stepper Dots */}
