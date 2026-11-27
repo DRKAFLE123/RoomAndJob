@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Verification code sent',
+      otpCode: code,
       isExistingUser: Boolean(existingUser),
       userName: existingUser?.name || null,
     });

@@ -28,8 +28,9 @@ interface AuthContextType {
   isAuthModalOpen: boolean;
   openAuthModal: (redirectAfterLogin?: string) => void;
   closeAuthModal: () => void;
-  sendOtp: (phone: string) => Promise<{ success: boolean; devCode?: string; isExistingUser?: boolean; userName?: string; error?: string }>;
-  verifyOtp: (phone: string, code: string, name?: string, posterRole?: 'person' | 'agency', college?: string, isFirebaseVerified?: boolean) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
+  sendOtp: (phone: string) => Promise<{ success: boolean; otpCode?: string; isExistingUser?: boolean; userName?: string; error?: string }>;
+  verifyOtp: (phone: string, code: string, name?: string, posterRole?: 'person' | 'agency', college?: string, isFirebaseVerified?: boolean, avatarUrl?: string) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
+  loginWithGoogleUser: (user: AuthUser) => void;
   updateUser: (data: Partial<AuthUser>) => void;
   logout: () => Promise<void>;
   pendingRedirect?: string;
@@ -139,7 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { 
         success: true, 
-        devCode: data.devCode,
+        otpCode: data.otpCode,
         isExistingUser,
         userName,
       };
@@ -154,13 +155,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     name?: string, 
     posterRole?: 'person' | 'agency', 
     college?: string,
-    isFirebaseVerified?: boolean
+    isFirebaseVerified?: boolean,
+    avatarUrl?: string
   ) => {
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, name, college, isFirebaseVerified }),
+        body: JSON.stringify({ phone, code, name, college, isFirebaseVerified, avatarUrl }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -250,6 +252,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  const loginWithGoogleUser = (googleUser: AuthUser) => {
+    setUser(googleUser);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('roomandjob_user', JSON.stringify(googleUser));
+    }
+  };
+
   const logout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -273,6 +282,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         closeAuthModal,
         sendOtp,
         verifyOtp,
+        loginWithGoogleUser,
         updateUser,
         logout,
         pendingRedirect,

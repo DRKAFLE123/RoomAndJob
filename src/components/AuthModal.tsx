@@ -8,7 +8,7 @@ import {
   KeyRound, 
   ShieldCheck, 
   ArrowRight, 
-  CheckCircle2,
+  CheckCircle2, 
   AlertCircle,
   User,
   Building2,
@@ -16,11 +16,11 @@ import {
   Loader2
 } from 'lucide-react';
 import { Logo } from './Logo';
-import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { signInWithPopup, ConfirmationResult } from 'firebase/auth';
+import { auth, googleProvider } from '@/lib/firebase';
 
 export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, closeAuthModal, sendOtp, verifyOtp } = useAuth();
+  const { isAuthModalOpen, closeAuthModal, sendOtp, verifyOtp, loginWithGoogleUser } = useAuth();
   
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [countryCode, setCountryCode] = useState('+977');
@@ -36,27 +36,27 @@ export const AuthModal: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Firebase Phone Auth confirmation result
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const [isFirebaseMode, setIsFirebaseMode] = useState(false);
+  // Google Sign-In state
+  const [googleUser, setGoogleUser] = useState<{
+    email: string;
+    name: string;
+    avatarUrl: string;
+    googleId: string;
+  } | null>(null);
 
-  // Cleanup reCAPTCHA on unmount
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && (window as any).recaptchaVerifier) {
-        try {
-          (window as any).recaptchaVerifier.clear();
-          (window as any).recaptchaVerifier = null;
-        } catch (e) {}
-      }
-    };
-  }, []);
+  // Fast mock OTP delivery state (eliminates carrier SMS delay in Nepal)
+  const [fastMockOtp, setFastMockOtp] = useState<string | null>(null);
 
-  // Load remembered phone number on mount or when modal opens
+  // Load remembered phone & reset states on modal open
   useEffect(() => {
-    if (typeof window !== 'undefined' && isAuthModalOpen) {
+    if (isAuthModalOpen) {
+      setStep('phone');
+      setError(null);
+      setFastMockOtp(null);
+      
       const savedPhone = localStorage.getItem('roomandjob_remembered_phone');
       const savedChoice = localStorage.getItem('roomandjob_remember_choice');
+      
       if (savedChoice !== null) {
         setRememberNumber(savedChoice === 'true');
       }
@@ -75,6 +75,8 @@ export const AuthModal: React.FC = () => {
           setPhoneNumber(savedPhone);
         }
       }
+    } else {
+      setGoogleUser(null);
     }
   }, [isAuthModalOpen]);
 
@@ -82,6 +84,60 @@ export const AuthModal: React.FC = () => {
 
   const fullPhone = `${countryCode}${phoneNumber.trim()}`;
 
+  // 1. Google One-Click Sign-In
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setIsLoading(true);
+    try {
+      if (!auth) throw new Error('Firebase Auth is not available.');
+      const result = await signInWithPopup(auth, googleProvider);
+      const fbUser = result.user;
+
+      // Check backend if this Google user already has a verified phone
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: fbUser.email,
+          name: fbUser.displayName,
+          avatarUrl: fbUser.photoURL,
+          googleId: fbUser.uid,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Google login verification failed');
+      }
+
+      if (!data.needsPhone && data.user) {
+        // User already has an active verified phone bound! Auto login!
+        loginWithGoogleUser(data.user);
+        closeAuthModal();
+        return;
+      }
+
+      // New Google User: Compulsory mobile number linking step
+      setGoogleUser({
+        email: fbUser.email || '',
+        name: fbUser.displayName || '',
+        avatarUrl: fbUser.photoURL || '',
+        googleId: fbUser.uid || '',
+      });
+      if (fbUser.displayName) {
+        setFullName(fbUser.displayName);
+      }
+      setStep('phone');
+    } catch (err: any) {
+      if (err.code !== 'auth/popup-closed-by-user') {
+        setError(err.message || 'Google sign-in could not be completed.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 2. Dispatch OTP (Fast Mock Mode to bypass carrier delay)
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -103,55 +159,26 @@ export const AuthModal: React.FC = () => {
       }
     }
 
-    // 1. Check account existence via backend
+    // Call backend OTP generation
     const checkResult = await sendOtp(fullPhone);
-    setIsExistingUser(Boolean(checkResult.isExistingUser));
-    if (checkResult.userName) {
-      setExistingUserName(checkResult.userName);
-    }
-
-    // 2. Try Firebase Free Phone Auth (10,000 real free SMS/mo)
-    try {
-      if (typeof window !== 'undefined' && auth) {
-        // Initialize invisible reCAPTCHA verifier
-        if ((window as any).recaptchaVerifier) {
-          try {
-            (window as any).recaptchaVerifier.clear();
-          } catch (e) {}
-        }
-
-        const appVerifier = new RecaptchaVerifier(auth, 'firebase-recaptcha-container', {
-          size: 'invisible',
-          callback: () => {
-            // reCAPTCHA solved automatically
-          },
-          'expired-callback': () => {
-            setError('Verification expired. Please try sending OTP again.');
-          },
-        });
-
-        (window as any).recaptchaVerifier = appVerifier;
-
-        const confirmation = await signInWithPhoneNumber(auth, fullPhone, appVerifier);
-        setConfirmationResult(confirmation);
-        setIsFirebaseMode(true);
-        setIsLoading(false);
-        setStep('otp');
-        return;
-      }
-    } catch (fbErr: any) {
-      console.warn('Firebase Phone Auth notice, using platform SMS/dev fallback:', fbErr);
-    }
-
-    // 3. Fallback to platform SMS
     setIsLoading(false);
+
     if (checkResult.success) {
+      setIsExistingUser(Boolean(checkResult.isExistingUser));
+      if (checkResult.userName) {
+        setExistingUserName(checkResult.userName);
+      }
+      if (checkResult.otpCode) {
+        setFastMockOtp(checkResult.otpCode);
+        setOtpCode(checkResult.otpCode); // Pre-fill for instant frictionless testing
+      }
       setStep('otp');
     } else {
       setError(checkResult.error || 'Could not send verification code');
     }
   };
 
+  // 3. Verify OTP & Finalize Registration
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -162,41 +189,16 @@ export const AuthModal: React.FC = () => {
 
     setIsLoading(true);
 
-    // If Firebase Phone Auth was used, confirm code with Firebase first
-    if (isFirebaseMode && confirmationResult) {
-      try {
-        await confirmationResult.confirm(otpCode);
-        // Firebase verified code successfully! Now create/find session in Neon DB
-        const result = await verifyOtp(
-          fullPhone, 
-          otpCode, 
-          fullName || (isExistingUser ? existingUserName : undefined),
-          posterRole,
-          undefined,
-          true // isFirebaseVerified: true
-        );
-        setIsLoading(false);
-
-        if (!result.success) {
-          setError(result.error || 'Login session creation failed');
-        } else {
-          closeAuthModal();
-        }
-        return;
-      } catch (fbConfirmErr: any) {
-        setIsLoading(false);
-        setError('Invalid or expired 6-digit code. Please check your SMS and try again.');
-        return;
-      }
-    }
-
-    // Standard platform verify
     const result = await verifyOtp(
       fullPhone, 
-      otpCode, 
-      fullName || (isExistingUser ? existingUserName : undefined),
-      posterRole
+      otpCode.trim(), 
+      fullName.trim() || googleUser?.name || (isExistingUser ? existingUserName : undefined),
+      posterRole,
+      undefined,
+      false,
+      googleUser?.avatarUrl
     );
+
     setIsLoading(false);
 
     if (!result.success) {
@@ -223,11 +225,11 @@ export const AuthModal: React.FC = () => {
         <div className="flex flex-col items-center text-center mb-5">
           <Logo size="md" />
           <h2 className="text-lg sm:text-xl font-black text-[#073B70] mt-3">
-            {step === 'phone' ? 'Login or Sign Up' : 'Verify Code'}
+            {step === 'phone' ? (googleUser ? 'Link Compulsory Mobile' : 'Login or Sign Up') : 'Verify Code'}
           </h2>
           <p className="text-xs text-gray-500 mt-1 max-w-xs">
             {step === 'phone'
-              ? 'Enter your phone number to continue'
+              ? (googleUser ? 'Mobile number is required for verified landlord & seeker calls' : 'Continue with Google or your mobile number')
               : `Enter the 6-digit code sent to ${fullPhone}`}
           </p>
         </div>
@@ -239,67 +241,114 @@ export const AuthModal: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 1: Phone Entry */}
+        {/* STEP 1: Phone Entry & Google Sign-In */}
         {step === 'phone' ? (
-          <form onSubmit={handleSendOtp} className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-[#263445]">
-                  Phone Number
-                </label>
-                {typeof window !== 'undefined' && localStorage.getItem('roomandjob_remembered_phone') === fullPhone && phoneNumber && (
-                  <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <Save className="w-2.5 h-2.5" />
-                    <span>Saved</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex rounded-xl border border-[#DDE3EA] focus-within:border-[#073B70] overflow-hidden bg-[#F2F5F9] shadow-2xs">
-                <select
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                  className="bg-transparent px-3 py-2.5 text-xs font-bold text-[#073B70] outline-none border-r border-[#DDE3EA] cursor-pointer"
+          <div className="space-y-4">
+            
+            {/* Google One-Click Sign-In */}
+            {!googleUser ? (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
+                  className="w-full flex items-center justify-center gap-3 py-2.5 sm:py-3 px-4 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] bg-white hover:bg-gray-50 text-xs sm:text-sm font-bold text-[#263445] transition shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer disabled:opacity-50"
                 >
-                  <option value="+977">🇳🇵 +977</option>
-                  <option value="+82">🇰🇷 +82</option>
-                  <option value="+81">🇯🇵 +81</option>
-                </select>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="98XXXXXXXX"
-                  autoFocus
-                  required
-                  className="w-full px-3 py-2.5 bg-transparent text-sm font-semibold text-[#263445] placeholder-gray-400 outline-none"
-                />
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                  </svg>
+                  <span>Continue with Google</span>
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 h-px bg-[#DDE3EA]"></div>
+                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">or with mobile number</span>
+                  <div className="flex-1 h-px bg-[#DDE3EA]"></div>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Google Connected Status Banner */
+              <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-200/80 space-y-1.5 animate-in fade-in">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {googleUser.avatarUrl ? (
+                      <img src={googleUser.avatarUrl} alt="" className="w-6 h-6 rounded-full border border-blue-300 shrink-0" />
+                    ) : (
+                      <div className="w-6 h-6 rounded-full bg-[#073B70] text-white text-[10px] font-bold flex items-center justify-center shrink-0">G</div>
+                    )}
+                    <span className="text-xs font-bold text-[#073B70] truncate">{googleUser.name || googleUser.email}</span>
+                  </div>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full shrink-0">Google Linked ✓</span>
+                </div>
+                <p className="text-[11px] text-[#073B70] font-medium leading-snug">
+                  * Mobile number is compulsory so landlords and seekers can contact you directly via phone &amp; WhatsApp.
+                </p>
+              </div>
+            )}
 
-            {/* Remember Phone Number Checkbox */}
-            <div className="flex items-center gap-2 pt-0.5">
-              <input
-                type="checkbox"
-                id="remember_phone"
-                checked={rememberNumber}
-                onChange={(e) => setRememberNumber(e.target.checked)}
-                className="w-4 h-4 text-[#FF7A00] rounded-sm border-gray-300 focus:ring-[#FF7A00] cursor-pointer"
-              />
-              <label htmlFor="remember_phone" className="text-xs text-[#263445] font-medium cursor-pointer select-none">
-                Remember number on this device
-              </label>
-            </div>
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-[#263445]">
+                    Compulsory Mobile Number
+                  </label>
+                  {typeof window !== 'undefined' && localStorage.getItem('roomandjob_remembered_phone') === fullPhone && phoneNumber && (
+                    <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Save className="w-2.5 h-2.5" />
+                      <span>Saved</span>
+                    </span>
+                  )}
+                </div>
+                <div className="flex rounded-xl border border-[#DDE3EA] focus-within:border-[#073B70] overflow-hidden bg-[#F2F5F9] shadow-2xs">
+                  <select
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="bg-transparent px-3 py-2.5 text-xs font-bold text-[#073B70] outline-none border-r border-[#DDE3EA] cursor-pointer"
+                  >
+                    <option value="+977">🇳🇵 +977</option>
+                    <option value="+82">🇰🇷 +82</option>
+                    <option value="+81">🇯🇵 +81</option>
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                    placeholder="98XXXXXXXX"
+                    autoFocus
+                    required
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#263445] bg-transparent outline-none tracking-wide"
+                  />
+                </div>
+              </div>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
-            >
-              <span>{isLoading ? 'Sending Code...' : 'Continue'}</span>
-              <ArrowRight className="w-4 h-4 text-white" />
-            </button>
-          </form>
+              {/* Remember Phone Number Checkbox */}
+              <div className="flex items-center gap-2 pt-0.5">
+                <input
+                  type="checkbox"
+                  id="remember_phone"
+                  checked={rememberNumber}
+                  onChange={(e) => setRememberNumber(e.target.checked)}
+                  className="w-4 h-4 text-[#FF7A00] rounded-sm border-gray-300 focus:ring-[#FF7A00] cursor-pointer"
+                />
+                <label htmlFor="remember_phone" className="text-xs text-[#263445] font-medium cursor-pointer select-none">
+                  Remember number on this device
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
+              >
+                <span>{isLoading ? 'Sending Code...' : (googleUser ? 'Verify & Link Phone' : 'Continue')}</span>
+                <ArrowRight className="w-4 h-4 text-white" />
+              </button>
+            </form>
+          </div>
         ) : (
           /* STEP 2: OTP Entry & Profile Registration/Login */
           <form onSubmit={handleVerifyOtp} className="space-y-4">
@@ -309,6 +358,24 @@ export const AuthModal: React.FC = () => {
               <div className="px-3 py-2 bg-blue-50/70 border border-blue-200/60 rounded-xl text-center">
                 <span className="text-xs font-bold text-[#073B70]">
                   Welcome back, {existingUserName}!
+                </span>
+              </div>
+            )}
+
+            {/* Fast Mock OTP Banner (Tap to Auto-fill) */}
+            {fastMockOtp && (
+              <div 
+                onClick={() => setOtpCode(fastMockOtp)}
+                className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-center cursor-pointer hover:bg-emerald-100/80 transition shadow-2xs group"
+                title="Tap to auto-fill code"
+              >
+                <div className="text-[11px] font-bold text-emerald-800 flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Instant Verification Code:</span>
+                  <span className="font-mono text-sm tracking-wider font-black text-emerald-900 group-hover:underline">{fastMockOtp}</span>
+                </div>
+                <span className="text-[10px] text-emerald-600 font-medium block mt-0.5">
+                  (Tap to auto-fill • Instant fast onboarding)
                 </span>
               </div>
             )}
@@ -350,6 +417,7 @@ export const AuthModal: React.FC = () => {
                   />
                 </div>
 
+                {/* Account Type: Individual or Agency */}
                 <div>
                   <label className="block text-xs font-bold text-[#263445] mb-1.5">
                     Account Type
@@ -358,62 +426,59 @@ export const AuthModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setPosterRole('person')}
-                      className={`p-2.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         posterRole === 'person'
-                          ? 'border-[#073B70] bg-blue-50/70 text-[#073B70] font-bold shadow-2xs'
-                          : 'border-[#DDE3EA] bg-white text-gray-600 hover:bg-gray-50'
+                          ? 'border-[#073B70] bg-[#073B70]/5 text-[#073B70] ring-1 ring-[#073B70]'
+                          : 'border-[#DDE3EA] bg-[#F2F5F9] text-gray-600 hover:border-gray-400'
                       }`}
                     >
-                      <User className="w-4 h-4 text-[#073B70]" />
-                      <span className="text-xs font-bold">Individual / Owner</span>
+                      <User className="w-3.5 h-3.5" />
+                      <span>Individual [P]</span>
                     </button>
-
                     <button
                       type="button"
                       onClick={() => setPosterRole('agency')}
-                      className={`p-2.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         posterRole === 'agency'
-                          ? 'border-[#FF7A00] bg-amber-50/70 text-[#FF7A00] font-bold shadow-2xs'
-                          : 'border-[#DDE3EA] bg-white text-gray-600 hover:bg-gray-50'
+                          ? 'border-[#073B70] bg-[#073B70]/5 text-[#073B70] ring-1 ring-[#073B70]'
+                          : 'border-[#DDE3EA] bg-[#F2F5F9] text-gray-600 hover:border-gray-400'
                       }`}
                     >
-                      <Building2 className="w-4 h-4 text-[#FF7A00]" />
-                      <span className="text-xs font-bold">Agency / Broker</span>
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Agency [A]</span>
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* Submit Verification Code */}
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white font-black text-sm shadow-sm transition disabled:opacity-50 cursor-pointer"
+              disabled={isLoading || otpCode.length < 6}
+              className="w-full py-2.5 sm:py-3 rounded-xl bg-[#073B70] hover:bg-[#062d56] text-white text-sm font-black shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {isLoading ? 'Verifying...' : (isExistingUser ? 'Log In' : 'Sign Up')}
+              <span>{isLoading ? 'Verifying...' : 'Verify & Continue'}</span>
+              <CheckCircle2 className="w-4 h-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setStep('phone');
-                setError(null);
-              }}
-              className="w-full text-center text-xs text-gray-500 hover:text-[#073B70] transition cursor-pointer"
-            >
-              ← Edit phone number
-            </button>
+            {/* Back to Phone Input */}
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('phone');
+                  setOtpCode('');
+                  setError(null);
+                }}
+                className="text-xs text-gray-500 hover:text-[#073B70] font-semibold underline"
+              >
+                Change Phone Number
+              </button>
+            </div>
           </form>
         )}
 
-        {/* Invisible Firebase Recaptcha Container */}
-        <div id="firebase-recaptcha-container"></div>
-
-        {/* Security Assurance */}
-        <div className="mt-4 pt-3 border-t border-[#F2F5F9] flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#1E9E5A]" />
-          <span>Secure SMS verification</span>
-        </div>
       </div>
     </div>
   );

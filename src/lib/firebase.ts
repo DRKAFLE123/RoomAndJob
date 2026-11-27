@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
+import { getAuth, Auth, GoogleAuthProvider } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -14,6 +14,8 @@ const firebaseConfig = {
 // Singleton pattern to prevent re-initializing Firebase app
 let app: FirebaseApp;
 let auth: Auth;
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 if (typeof window !== 'undefined') {
   app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -24,4 +26,4 @@ if (typeof window !== 'undefined') {
   auth = getAuth(app);
 }
 
-export { app, auth };
+export { app, auth, googleProvider };
