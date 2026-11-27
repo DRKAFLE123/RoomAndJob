@@ -35,7 +35,6 @@ export const AuthModal: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
 
   // Firebase Phone Auth confirmation result
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
@@ -144,13 +143,9 @@ export const AuthModal: React.FC = () => {
       console.warn('Firebase Phone Auth notice, using platform SMS/dev fallback:', fbErr);
     }
 
-    // 3. Fallback to platform SMS or dev mock code
+    // 3. Fallback to platform SMS
     setIsLoading(false);
     if (checkResult.success) {
-      if (checkResult.devCode) {
-        setDevCodeHint(checkResult.devCode);
-        setOtpCode(checkResult.devCode);
-      }
       setStep('otp');
     } else {
       setError(checkResult.error || 'Could not send verification code');
@@ -337,12 +332,6 @@ export const AuthModal: React.FC = () => {
                   className="w-full px-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-center text-xl font-mono tracking-widest font-black text-[#073B70] outline-none shadow-2xs"
                 />
               </div>
-              {devCodeHint && (
-                <div className="mt-1.5 p-2 bg-emerald-50 rounded-lg border border-emerald-200 text-[11px] text-[#1E9E5A] flex items-center justify-between">
-                  <span>Dev Mock Code: <strong>{devCodeHint}</strong></span>
-                  <span className="text-[10px] uppercase font-bold">Auto-filled</span>
-                </div>
-              )}
             </div>
 
             {/* If New User Registration: Ask for Name and Account Type */}

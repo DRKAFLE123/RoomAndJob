@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Logo } from './Logo';
@@ -30,7 +30,9 @@ import {
   CheckCircle2,
   Crown,
   Zap,
-  MessageSquare
+  MessageSquare,
+  Bell,
+  AlertCircle
 } from 'lucide-react';
 import { UpgradePackageModal } from './UpgradePackageModal';
 import { PostTypeModal } from './PostTypeModal';
@@ -78,6 +80,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [upgradeInitialPackage, setUpgradeInitialPackage] = useState<PackageTier | undefined>(undefined);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
   const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState<Array<{ id: string; title: string; message: string; time: string; type: 'unavailable' | 'info'; link?: string }>>([
+    {
+      id: 'notif-1',
+      title: 'Saved Property Alert',
+      message: 'A 2BHK Flat in Koteshwor you saved has been marked as TAKEN / Rented out.',
+      time: '1h ago',
+      type: 'unavailable',
+      link: '/?tab=room'
+    }
+  ]);
 
   // Profile Settings Form State
   const [editName, setEditName] = useState(user?.name || '');
@@ -89,6 +102,48 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (user?.name && !editName) setEditName(user.name);
     if (user?.avatarUrl && !editAvatarUrl) setEditAvatarUrl(user.avatarUrl);
   }, [user]);
+
+  // Facebook-Style Scroll Auto-Hide System:
+  // - Scrolling down: smoothly slides header up (-translate-y-full) and bottom nav down (translate-y-full)
+  // - Scrolling up: immediately slides header and bottom nav back into view (translate-y-0)
+  // - At top of page (scrollY <= 60px): always visible
+  const [isNavbarVisible, setIsNavbarVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
+  const isAnyMenuOpen = isCountryOpen || isProfileOpen || isSettingsOpen || isVerifyModalOpen || isUpgradeModalOpen || isHelpModalOpen || isPostTypeModalOpen || isNotificationsOpen;
+
+  useEffect(() => {
+    let ticking = false;
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY;
+          const delta = currentScrollY - lastScrollYRef.current;
+
+          // Always show when near top of page
+          if (currentScrollY <= 60) {
+            setIsNavbarVisible(true);
+          } else if (!isAnyMenuOpen) {
+            // Delta threshold to ignore minor micro-jitters
+            if (delta > 8) {
+              // Scrolling down
+              setIsNavbarVisible(false);
+            } else if (delta < -8) {
+              // Scrolling up
+              setIsNavbarVisible(true);
+            }
+          }
+
+          lastScrollYRef.current = currentScrollY;
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isAnyMenuOpen]);
 
   const selectedCountryObj = COUNTRIES.find((c) => c.name === currentCountry) || COUNTRIES[0];
 
@@ -103,7 +158,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* TOP DESKTOP & MOBILE HEADER */}
-      <header className="sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#DDE3EA] shadow-xs">
+      <header className={`sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#DDE3EA] shadow-xs transition-transform duration-300 ease-in-out ${
+        isNavbarVisible ? 'translate-y-0' : '-translate-y-full shadow-none'
+      }`}>
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
             
@@ -245,6 +302,84 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <PlusCircle className="w-4 h-4 text-white" />
                 <span>Post &amp; Earn</span>
               </button>
+
+              {/* Notification Bell (Saved Property & Status Updates) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+                  title="Notifications & Saved Property Alerts"
+                  className="relative p-2 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] border border-transparent hover:border-[#DDE3EA] transition flex items-center justify-center cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadNotifications.length > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 animate-pulse ring-2 ring-white" />
+                  )}
+                </button>
+
+                {isNotificationsOpen && (
+                  <>
+                    <div 
+                      className="fixed inset-0 z-10" 
+                      onClick={() => setIsNotificationsOpen(false)} 
+                    />
+                    <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-50 animate-in fade-in zoom-in-95 space-y-2">
+                      <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                        <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
+                          <Bell className="w-3.5 h-3.5 text-[#FF8500]" />
+                          <span>Notifications</span>
+                        </span>
+                        {unreadNotifications.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setUnreadNotifications([])}
+                            className="text-[10px] text-gray-400 hover:text-gray-600 font-bold cursor-pointer"
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                        {unreadNotifications.length === 0 ? (
+                          <div className="py-6 text-center text-xs text-gray-400">
+                            No new notifications
+                          </div>
+                        ) : (
+                          unreadNotifications.map((n) => (
+                            <div 
+                              key={n.id}
+                              className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/60 hover:bg-amber-50 transition text-left space-y-1"
+                            >
+                              <div className="flex items-start gap-2">
+                                <span className="p-1 rounded-md bg-amber-100 text-amber-700 shrink-0 mt-0.5">
+                                  <AlertCircle className="w-3.5 h-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <h5 className="text-xs font-bold text-amber-950 truncate">{n.title}</h5>
+                                    <span className="text-[10px] text-gray-400 whitespace-nowrap">{n.time}</span>
+                                  </div>
+                                  <p className="text-[11px] text-amber-800 leading-snug mt-0.5">{n.message}</p>
+                                  {n.link && (
+                                    <Link
+                                      href={n.link}
+                                      onClick={() => setIsNotificationsOpen(false)}
+                                      className="inline-block mt-1 text-[11px] font-bold text-[#073B70] hover:underline"
+                                    >
+                                      Explore similar available listings →
+                                    </Link>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
               {/* User Profile / Dashboard Menu */}
               {user ? (
@@ -522,7 +657,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
       {!hideBottomNav && !pathname?.startsWith('/listing/') && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-2 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg">
+        <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-2 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg transition-transform duration-300 ease-in-out ${
+          isNavbarVisible ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+        }`}>
           <div className="flex items-center justify-around max-w-md mx-auto">
             
             {/* 1. Home */}

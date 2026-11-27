@@ -65,6 +65,7 @@ export interface Listing {
   area: string;
   landmark?: string;
   images: string[];
+  posterId?: string;
   posterName: string;
   posterAvatar?: string;
   posterRole: 'Student Poster' | 'Local Resident' | 'Verified Employer' | 'Owner';
@@ -93,6 +94,9 @@ export interface Listing {
   whoCanRent?: 'Students' | 'Male / Boys Only' | 'Female / Girls Only' | 'Family' | 'Couple' | 'Working' | 'Any' | string;
   likesCount: number;
   commentsCount: number;
+  savesCount?: number;
+  isUnavailable?: boolean;
+  status?: 'ACTIVE' | 'TAKEN' | 'EXPIRED' | string;
 }
 
 export interface SponsoredBanner {

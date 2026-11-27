@@ -79,7 +79,7 @@ export default function HomePage() {
             posterName: p.poster?.name || 'Verified User',
             posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
             posterType: p.posterType || (p.poster?.role === 'AGENCY' ? 'agency' : 'person'),
-            posterPhone: p.poster?.phone || '+9779841234567',
+            posterPhone: p.poster?.phone || '',
             isStudentVerified: p.poster?.isStudentVerified,
             isPhoneVerified: p.poster?.isPhoneVerified ?? true,
             posterRating: p.poster?.rating || 5.0,

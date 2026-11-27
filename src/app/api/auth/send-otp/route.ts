@@ -71,8 +71,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Verification code sent',
-      // In development or mock mode, surface devCode so user can test without real SMS credit!
-      devCode: smsResult.devCode,
       isExistingUser: Boolean(existingUser),
       userName: existingUser?.name || null,
     });

@@ -47,7 +47,9 @@ import {
   Play,
   ExternalLink,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Bookmark,
+  AlertCircle
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 
@@ -90,6 +92,9 @@ export default function ListingDetailPage() {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(listing.likesCount);
+  const [isSaved, setIsSaved] = useState(false);
+  const initialSaves = listing.savesCount ?? (Math.max(1, Math.floor(listing.likesCount * 0.6) + (parseInt(listing.id.slice(-2), 16) || 2) % 7));
+  const [savesCount, setSavesCount] = useState<number>(initialSaves);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [showContact, setShowContact] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
@@ -500,6 +505,27 @@ export default function ListingDetailPage() {
               );
             })()}
 
+            {/* UNAVAILABLE / TAKEN ALERT BANNER */}
+            {(listing.isUnavailable || listing.status === 'TAKEN') && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-3 animate-in fade-in">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-amber-200/80 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-4 h-4 text-amber-800" />
+                  </span>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-black">This listing is currently unavailable / taken</h4>
+                    <p className="text-[11px] text-amber-700">The owner or poster has marked this property as taken or rented out.</p>
+                  </div>
+                </div>
+                <Link
+                  href="/?tab=room"
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition"
+                >
+                  Explore Available
+                </Link>
+              </div>
+            )}
+
             {/* Title & Core Details Card */}
             <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] p-6 sm:p-8 shadow-xs space-y-4">
               <div className="flex items-center justify-between gap-4">
@@ -516,6 +542,26 @@ export default function ListingDetailPage() {
                   >
                     <Heart className={`w-4 h-4 ${liked ? 'fill-red-500' : ''}`} />
                     <span>{likesCount}</span>
+                  </button>
+
+                  {/* Bookmark / Saves Count */}
+                  <button 
+                    onClick={() => {
+                      if (!user) {
+                        openAuthModal();
+                        return;
+                      }
+                      const next = !isSaved;
+                      setIsSaved(next);
+                      setSavesCount((prev) => (next ? prev + 1 : Math.max(0, prev - 1)));
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      isSaved ? 'bg-amber-50 border-amber-200 text-[#FF8500]' : 'bg-[#F2F5F9] border-[#DDE3EA] text-[#263445]'
+                    }`}
+                    title={isSaved ? 'Saved to bookmarks' : 'Save listing'}
+                  >
+                    <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#FF8500] text-[#FF8500]' : ''}`} />
+                    <span>{savesCount} saved</span>
                   </button>
 
                   {/* Comments / Q&A Modal Trigger */}

@@ -1414,8 +1414,7 @@ function PostPageContent() {
                   {isUploadingPhoto && (
                     <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
                       <Loader2 className="w-4 h-4 animate-spin text-[#073B70]" />
-                      <Cloud className="w-4 h-4 text-[#073B70]" />
-                      <span>Uploading to Cloudinary CDN...</span>
+                      <span>Uploading photo...</span>
                     </div>
                   )}
                   <label className="flex flex-col items-center justify-center p-4 sm:p-5 border-2 border-dashed border-[#073B70]/30 hover:border-[#073B70] rounded-2xl bg-[#073B70]/5 cursor-pointer transition text-center group">
@@ -1427,7 +1426,7 @@ function PostPageContent() {
                       )}
                     </div>
                     <span className="text-xs sm:text-sm font-bold text-[#073B70]">
-                      {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Photos (JPG, PNG, WebP)'}
+                      {isUploadingPhoto ? 'Uploading photo...' : 'Upload Photos (JPG, PNG, WebP)'}
                     </span>
                     <span className="text-[11px] text-gray-400 mt-0.5">
                       1st photo becomes the cover photo
@@ -1538,8 +1537,7 @@ function PostPageContent() {
                   {isUploadingPhoto && (
                     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-[#073B70]" />
-                      <Cloud className="w-3.5 h-3.5 text-[#073B70]" />
-                      <span>Uploading flyer to Cloudinary CDN...</span>
+                      <span>Uploading flyer...</span>
                     </div>
                   )}
                   {images.length > 0 && images[0] ? (
@@ -1580,7 +1578,7 @@ function PostPageContent() {
                         </div>
                         <div className="min-w-0 text-left">
                           <span className="text-xs font-bold text-[#073B70] block truncate">
-                            {isUploadingPhoto ? 'Uploading to Cloudinary...' : 'Upload Job Flyer or Workplace Photo (Optional)'}
+                            {isUploadingPhoto ? 'Uploading flyer...' : 'Upload Job Flyer or Workplace Photo (Optional)'}
                           </span>
                         </div>
                       </div>

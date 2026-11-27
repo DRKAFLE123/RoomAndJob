@@ -40,10 +40,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Fallback: If dev mock mode and 6-digit code provided
-    if (!isValidOtp && process.env.NODE_ENV !== 'production' && cleanCode.length === 6) {
-      isValidOtp = true;
-    }
 
     if (!isValidOtp) {
       return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });

@@ -38,7 +38,6 @@ export const ListingQAModal: React.FC<ListingQAModalProps> = ({
   const [questionText, setQuestionText] = useState('');
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
-  const [ownerMode, setOwnerMode] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -69,11 +68,11 @@ export const ListingQAModal: React.FC<ListingQAModalProps> = ({
   if (!isOpen) return null;
 
   // Determine if viewing as owner/poster
-  const isPosterOwner = ownerMode || Boolean(
+  const isPosterOwner = Boolean(
     user && (
-      user.name?.toLowerCase() === listing.posterName.toLowerCase() ||
-      user.phone === listing.posterPhone ||
-      (user.role === 'AGENCY' && listing.posterType === 'agency')
+      (user.id && listing.posterId && user.id === listing.posterId) ||
+      (user.phone && listing.posterPhone && user.phone === listing.posterPhone) ||
+      (user.name && listing.posterName && user.name.toLowerCase() === listing.posterName.toLowerCase())
     )
   );
 
@@ -155,21 +154,11 @@ export const ListingQAModal: React.FC<ListingQAModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Owner test toggle */}
-            <button
-              type="button"
-              onClick={() => setOwnerMode(!ownerMode)}
-              className={`text-[10px] sm:text-[11px] px-2 sm:px-2.5 py-1 rounded-xl font-bold transition border cursor-pointer whitespace-nowrap ${
-                isPosterOwner
-                  ? 'bg-amber-100 border-amber-300 text-amber-900'
-                  : 'bg-white border-[#DDE3EA] text-gray-500 hover:text-[#073B70]'
-              }`}
-              title="Toggle owner mode to reply to questions"
-            >
-              {isPosterOwner 
-                ? (listing.posterType === 'agency' ? 'Agency [A]' : 'Poster [P]') 
-                : 'Owner Test'}
-            </button>
+            {isPosterOwner && (
+              <span className="text-[10px] sm:text-[11px] px-2 sm:px-2.5 py-1 rounded-xl font-bold bg-amber-100 border border-amber-300 text-amber-900 whitespace-nowrap">
+                {listing.posterType === 'agency' ? 'Agency [A]' : 'Poster [P]'}
+              </span>
+            )}
 
             <button
               type="button"
