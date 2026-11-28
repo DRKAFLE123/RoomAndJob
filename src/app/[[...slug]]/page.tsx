@@ -556,14 +556,8 @@ export default function HomePage() {
             </p>
             <div className="pt-2 flex justify-center gap-2">
               <button 
-                onClick={() => {
-                  setSelectedCity('All Cities');
-                  setSearchQuery('');
-                  setSelectedCategory('');
-                  setVerifiedOnly(false);
-                  setSortBy('newest');
-                }}
-                className="px-4 py-2 bg-[#073B70] text-white rounded-xl text-xs font-bold hover:bg-[#052A50] transition"
+                onClick={handleResetAllFilters}
+                className="px-4 py-2 bg-[#073B70] text-white rounded-xl text-xs font-bold hover:bg-[#052A50] transition shadow-2xs active:scale-95 cursor-pointer"
               >
                 Reset All Filters
               </button>

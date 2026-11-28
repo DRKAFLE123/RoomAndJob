@@ -2,6 +2,7 @@ export const ROOM_CATEGORIES_BY_COUNTRY: Record<string, string[]> = {
   Nepal: [
     'Single Room',
     'Double Room',
+    '1BK (Bed & Kitchen)',
     '1BHK Flat',
     '2BHK Flat',
     '3BHK Flat',

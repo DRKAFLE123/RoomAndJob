@@ -3,6 +3,7 @@ export type PostType = 'room' | 'job' | 'thought';
 export type RoomCategory = 
   | 'Single Room'
   | 'Double Room'
+  | '1BK (Bed & Kitchen)'
   | '1BHK Flat'
   | '2BHK Flat'
   | '3BHK Flat'
