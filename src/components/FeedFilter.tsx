@@ -128,6 +128,12 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   const [internalSearchActive, setInternalSearchActive] = useState(false);
   const isSearchActive = controlledSearchActive !== undefined ? controlledSearchActive : internalSearchActive;
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  
+  // Calculate active filter count for badge
+  const activeFilterCount = (selectedCity && selectedCity !== 'All Cities' ? 1 : 0) + 
+    (commissionFilter && commissionFilter !== 'all' ? 1 : 0) + 
+    (verifiedOnly ? 1 : 0);
   
   // Facebook-Style Scroll Auto-Hide for Search Bar when replacing navbar
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
@@ -825,8 +831,10 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
       {!isSearchMode && (
         <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2.5 sm:p-3 shadow-xs mb-4 space-y-2.5">
           
-          {/* ATTACHED UNIFIED SEARCH & FILTER BAR */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1 sm:p-1.5 gap-1.5 focus-within:border-[#073B70] transition shadow-2xs">
+          {/* ATTACHED UNIFIED SEARCH & FILTER BAR:
+              Mobile (< sm): Single sleek row with clean search input + 1 dedicated Filter button
+              Desktop (>= sm): Spacious inline bar with search + city + service charge + verified */}
+          <div className="flex items-center rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1 sm:p-1.5 gap-1.5 focus-within:border-[#073B70] transition shadow-2xs">
             
             {/* 1. Free-Text Search Input (Tapping opens active drawer) */}
             <div className="relative flex-1 flex items-center min-w-0">
@@ -842,87 +850,91 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               />
             </div>
 
-          {/* Action Controls Group: Seamlessly Aligned */}
-          <div className="flex items-center gap-1.5 border-t sm:border-t-0 sm:border-l border-gray-100 pt-1.5 sm:pt-0 sm:pl-2 w-full sm:w-auto">
-            
-            {/* 2. City Selector Pill (Edge-to-Edge Aligned) */}
-            <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
-              <div className="flex items-center gap-1 min-w-0 pointer-events-none">
-                <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
-                  {selectedCity}
-                </span>
-              </div>
-              <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
-              <select
-                value={selectedCity}
-                onChange={(e) => onCityChange(e.target.value)}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
-              >
-                {cities.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 3. Service Charge Filter Dropdown Attached (Edge-to-Edge Aligned) */}
-            <div className="relative flex-1 sm:flex-initial inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
-              <div className="flex items-center gap-1 min-w-0 pointer-events-none">
-                <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[75px] xs:max-w-[100px] sm:max-w-[120px]">
-                  {getServiceChargeLabel(commissionFilter)}
-                </span>
-              </div>
-              <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
-              <select
-                value={commissionFilter}
-                onChange={(e) => onCommissionFilterChange(e.target.value)}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
-              >
-                <option value="all">All Service Charges</option>
-                <option value="0">0% (Free)</option>
-                <option value="low">Up to 10%</option>
-                <option value="mid">10% – 20%</option>
-                <option value="high">20%+</option>
-              </select>
-            </div>
-
-            {/* 4. Verified Only Pill Attached */}
+            {/* MOBILE ONLY: Single Clean Filter Trigger Button */}
             <button
               type="button"
-              onClick={onVerifiedOnlyToggle}
-              className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-8 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
-                verifiedOnly
-                  ? 'bg-[#1E9E5A] text-white shadow-2xs'
-                  : 'bg-[#F2F5F9] border border-gray-200 text-gray-700 hover:border-[#073B70]'
+              onClick={() => setIsMobileFilterOpen(true)}
+              className={`sm:hidden inline-flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs active:scale-95 ${
+                activeFilterCount > 0
+                  ? 'bg-[#073B70] text-white'
+                  : 'bg-[#F2F5F9] border border-gray-200 text-[#073B70] hover:bg-gray-100'
               }`}
+              title="Filter Listings"
+              aria-label="Filter Listings"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />
-              <span className="hidden xs:inline">Verified</span>
-              {verifiedOnly && <Check className="w-3 h-3 shrink-0" />}
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#FF8500] text-white text-[10px] font-black flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
 
-            {/* 5. Mobile Search Button (Dedicated Search button for mobile touch) */}
-            <button
-              type="button"
-              onClick={() => {
-                if (searchQuery.trim()) {
-                  addRecentSearch(searchQuery);
-                }
-                closeSearch();
-                onSearchSubmit?.(searchQuery);
-              }}
-              className="sm:hidden px-2.5 h-8 rounded-xl bg-[#073B70] text-white text-xs font-bold transition flex items-center justify-center shrink-0 shadow-2xs active:scale-95 cursor-pointer"
-              title="Search"
-              aria-label="Search"
-            >
-              <Search className="w-3.5 h-3.5 text-white" />
-            </button>
+            {/* DESKTOP ONLY (sm:flex): Action Controls Group Seamlessly Aligned */}
+            <div className="hidden sm:flex items-center gap-1.5 sm:border-l border-gray-100 sm:pl-2 shrink-0">
+              
+              {/* 2. City Selector Pill (Edge-to-Edge Aligned) */}
+              <div className="relative inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
+                <div className="flex items-center gap-1 min-w-0 pointer-events-none">
+                  <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[120px]">
+                    {selectedCity}
+                  </span>
+                </div>
+                <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+                <select
+                  value={selectedCity}
+                  onChange={(e) => onCityChange(e.target.value)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
+                >
+                  {cities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 3. Service Charge Filter Dropdown Attached (Edge-to-Edge Aligned) */}
+              <div className="relative inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-8 rounded-xl transition cursor-pointer min-w-0">
+                <div className="flex items-center gap-1 min-w-0 pointer-events-none">
+                  <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-[#073B70] truncate max-w-[120px]">
+                    {getServiceChargeLabel(commissionFilter)}
+                  </span>
+                </div>
+                <ChevronDown className="w-3 h-3 text-[#073B70] shrink-0 pointer-events-none" />
+                <select
+                  value={commissionFilter}
+                  onChange={(e) => onCommissionFilterChange(e.target.value)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 text-xs"
+                >
+                  <option value="all">All Service Charges</option>
+                  <option value="0">0% (Free)</option>
+                  <option value="low">Up to 10%</option>
+                  <option value="mid">10% – 20%</option>
+                  <option value="high">20%+</option>
+                </select>
+              </div>
+
+              {/* 4. Verified Only Pill Attached */}
+              <button
+                type="button"
+                onClick={onVerifiedOnlyToggle}
+                className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-8 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+                  verifiedOnly
+                    ? 'bg-[#1E9E5A] text-white shadow-2xs'
+                    : 'bg-[#F2F5F9] border border-gray-200 text-gray-700 hover:border-[#073B70]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />
+                <span className="inline">Verified</span>
+                {verifiedOnly && <Check className="w-3 h-3 shrink-0" />}
+              </button>
+            </div>
+
           </div>
-
-        </div>
 
         {/* HORIZONTAL CATEGORY PILLS (Swipeable) */}
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 -mx-3 px-3 sm:mx-0 sm:px-0 scrollbar-none touch-pan-x">
@@ -952,6 +964,160 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
         </div>
 
       </div>
+      )}
+
+      {/* =========================================================================
+          4. MOBILE FILTER BOTTOM SHEET / MODAL DRAWER
+          Opens when mobile users tap the clean "Filter" button
+         ========================================================================= */}
+      {isMobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end justify-center animate-in fade-in sm:hidden"
+          onClick={() => setIsMobileFilterOpen(false)}
+        >
+          <div
+            className="w-full max-h-[85vh] bg-white rounded-t-3xl shadow-2xl border-t border-[#DDE3EA] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-[#F8FAFC]">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#073B70]" />
+                <h3 className="text-sm font-black text-[#073B70]">Filter Listings</h3>
+                {activeFilterCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FF8500] text-white text-[10px] font-black">
+                    {activeFilterCount} active
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="p-1.5 rounded-full hover:bg-gray-200 text-gray-500 hover:text-gray-800 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Filter Body */}
+            <div className="p-4 overflow-y-auto space-y-5 text-left">
+              
+              {/* 1. Location / City */}
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#FF8500]" />
+                  <span>City / District ({currentCountry})</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {cities.map((city) => {
+                    const isSelected = selectedCity === city;
+                    return (
+                      <button
+                        key={city}
+                        type="button"
+                        onClick={() => onCityChange(city)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between border ${
+                          isSelected
+                            ? 'bg-[#073B70] text-white border-[#073B70] shadow-xs'
+                            : 'bg-[#F2F5F9] text-[#263445] border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        <span className="truncate">{city}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Service Charge / Commission */}
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <Coins className="w-3.5 h-3.5 text-[#FF8500]" />
+                  <span>Service Charge Rate</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'all', label: 'All Rates' },
+                    { id: '0', label: '0% Free (Direct)' },
+                    { id: 'low', label: 'Up to 10%' },
+                    { id: 'mid', label: '10% – 20%' },
+                    { id: 'high', label: '20%+' },
+                  ].map((comm) => {
+                    const isSelected = commissionFilter === comm.id;
+                    return (
+                      <button
+                        key={comm.id}
+                        type="button"
+                        onClick={() => onCommissionFilterChange(comm.id)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between border ${
+                          isSelected
+                            ? 'bg-[#073B70] text-white border-[#073B70] shadow-xs'
+                            : 'bg-[#F2F5F9] text-[#263445] border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        <span>{comm.label}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Verified Posters Only Toggle */}
+              <div className="pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={onVerifiedOnlyToggle}
+                  className={`w-full p-3 rounded-2xl border transition flex items-center justify-between ${
+                    verifiedOnly
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                      : 'bg-[#F2F5F9] border-gray-200 text-[#263445]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={`p-1.5 rounded-lg ${verifiedOnly ? 'bg-[#1E9E5A] text-white' : 'bg-gray-200 text-gray-600'}`}>
+                      <ShieldCheck className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <div className="text-xs font-black">Verified Posters Only</div>
+                      <div className="text-[10px] text-gray-500">Government ID or phone authenticated</div>
+                    </div>
+                  </div>
+                  <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${
+                    verifiedOnly ? 'bg-[#1E9E5A] border-[#1E9E5A] text-white' : 'border-gray-300 bg-white'
+                  }`}>
+                    {verifiedOnly && <Check className="w-3.5 h-3.5" />}
+                  </div>
+                </button>
+              </div>
+
+            </div>
+
+            {/* Footer Sticky Controls */}
+            <div className="p-3 border-t border-gray-100 bg-gray-50 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onCityChange('All Cities');
+                  onCommissionFilterChange('all');
+                  if (verifiedOnly) onVerifiedOnlyToggle();
+                }}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 text-xs font-bold hover:bg-gray-100 transition"
+              >
+                Reset All
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#073B70] to-[#0A4D92] text-white text-xs font-black shadow-sm transition active:scale-95"
+              >
+                Apply Filters
+              </button>
+            </div>
+
+          </div>
+        </div>
       )}
     </>
   );
