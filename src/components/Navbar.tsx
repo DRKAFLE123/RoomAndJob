@@ -271,10 +271,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className="fixed inset-0 z-10" 
                       onClick={() => setIsCountryOpen(false)}
                     />
-                    <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-64 bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
-                      {/* Visual caret pointing to trigger button */}
+                    <div className="absolute left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-0 sm:right-auto mt-2 w-64 max-w-[calc(100vw-32px)] bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
+                      {/* Visual caret pointing to trigger button (centered on mobile under button, left on desktop) */}
                       <div className="hidden sm:block absolute -top-1.5 left-5 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
-                      <div className="sm:hidden absolute -top-1.5 right-4 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
+                      <div className="sm:hidden absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
                       
                       <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1 border-b border-gray-100 pb-2 mb-1">
                         <Globe className="w-3 h-3 text-[#073B70]" />
