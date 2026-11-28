@@ -228,6 +228,19 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
     onSearchActiveChange?.(false);
   };
 
+  // Prevent background body scrolling when search overlay or mobile filter is open
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (isSearchActive || isMobileFilterOpen) {
+        const originalOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+          document.body.style.overflow = originalOverflow;
+        };
+      }
+    }
+  }, [isSearchActive, isMobileFilterOpen]);
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -389,8 +402,29 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               />
             </form>
 
-            {/* City selector attached in pinned bar */}
-            <div className="relative inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-9 rounded-xl transition cursor-pointer shrink-0">
+            {/* MOBILE ONLY: Dedicated Filter Button in top-pinned bar */}
+            <button
+              type="button"
+              onClick={() => setIsMobileFilterOpen(true)}
+              className={`sm:hidden inline-flex items-center gap-1 px-2.5 h-9 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs active:scale-95 ${
+                activeFilterCount > 0
+                  ? 'bg-[#073B70] text-white'
+                  : 'bg-[#F2F5F9] border border-gray-200 text-[#073B70] hover:bg-gray-100'
+              }`}
+              title="Filter Listings"
+              aria-label="Filter Listings"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#FF8500] text-white text-[10px] font-black flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            {/* DESKTOP ONLY: City selector attached in pinned bar */}
+            <div className="relative hidden sm:inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-9 rounded-xl transition cursor-pointer shrink-0">
               <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 pointer-events-none" />
               <span className="text-xs font-bold text-[#073B70] max-w-[70px] sm:max-w-[105px] truncate pointer-events-none">
                 {selectedCity}
@@ -409,7 +443,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
               </select>
             </div>
 
-            {/* Service Charge selector attached in pinned bar */}
+            {/* DESKTOP ONLY: Service Charge selector attached in pinned bar */}
             <div className="relative hidden md:inline-flex items-center justify-between gap-1 bg-[#F2F5F9] hover:bg-gray-100 border border-gray-200 hover:border-[#073B70] px-2 sm:px-2.5 h-9 rounded-xl transition cursor-pointer shrink-0">
               <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0 pointer-events-none" />
               <span className="text-xs font-bold text-[#073B70] max-w-[85px] truncate pointer-events-none">
@@ -428,23 +462,6 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 <option value="high">20%+</option>
               </select>
             </div>
-
-            {/* Mobile Search Button */}
-            <button
-              type="button"
-              onClick={() => {
-                if (searchQuery.trim()) {
-                  addRecentSearch(searchQuery);
-                }
-                closeSearch();
-                onSearchSubmit?.(searchQuery);
-              }}
-              className="sm:hidden px-2.5 h-9 rounded-xl bg-[#073B70] text-white text-xs font-bold transition flex items-center justify-center shrink-0 shadow-2xs active:scale-95 cursor-pointer"
-              title="Search"
-              aria-label="Search"
-            >
-              <Search className="w-3.5 h-3.5 text-white" />
-            </button>
 
             {/* Cancel text button (when drawer is active) */}
             {isSearchActive && (
