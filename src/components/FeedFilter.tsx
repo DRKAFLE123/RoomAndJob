@@ -53,6 +53,7 @@ interface FeedFilterProps {
   onSearchSubmit?: (query: string) => void;
   isSearchMode?: boolean;
   onBackToDefaultFeed?: () => void;
+  onResetAllFilters?: () => void;
   listings?: Listing[];
 }
 
@@ -123,6 +124,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
   onSearchSubmit,
   isSearchMode = false,
   onBackToDefaultFeed,
+  onResetAllFilters,
   listings = [],
 }) => {
   const [internalSearchActive, setInternalSearchActive] = useState(false);
@@ -348,7 +350,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
         }`}>
           <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3">
             
-            {/* Back button to cleanly exit search mode or close drawer */}
+            {/* Back button to cleanly exit search mode or close drawer & reset filters */}
             <button
               type="button"
               onClick={() => {
@@ -356,6 +358,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                   onBackToDefaultFeed();
                 } else {
                   closeSearch();
+                  if (onResetAllFilters) onResetAllFilters();
                 }
               }}
               className="p-2 -ml-1 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] transition shrink-0 cursor-pointer flex items-center justify-center active:scale-95"
@@ -467,7 +470,10 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
             {isSearchActive && (
               <button
                 type="button"
-                onClick={closeSearch}
+                onClick={() => {
+                  closeSearch();
+                  if (onResetAllFilters) onResetAllFilters();
+                }}
                 className="text-xs font-bold text-gray-600 hover:text-[#073B70] px-1 sm:px-2 py-1.5 transition cursor-pointer shrink-0"
               >
                 Cancel
@@ -1117,8 +1123,10 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 type="button"
                 onClick={() => {
                   onCityChange('All Cities');
+                  onCategoryChange('');
                   onCommissionFilterChange('all');
                   if (verifiedOnly) onVerifiedOnlyToggle();
+                  if (onResetAllFilters) onResetAllFilters();
                 }}
                 className="flex-1 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 text-xs font-bold hover:bg-gray-100 transition"
               >

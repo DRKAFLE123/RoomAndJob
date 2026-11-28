@@ -377,18 +377,32 @@ export default function HomePage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Google-style Back Action: dismisses search, restores default feed & previous scroll position
+  // Google-style Back Action: dismisses search, restores default feed & previous scroll position, resets filters completely
   const handleBackToDefaultFeed = () => {
     setCommittedSearchQuery('');
     setSearchQuery('');
+    setSelectedCity('All Cities');
     setSelectedCategory('');
+    setCommissionFilter('all');
     setVerifiedOnly(false);
     setIsSearchActive(false);
+    syncUrl(currentCountry, activeTab, 'All Cities', '');
 
     const originY = originScrollPosRef.current || (typeof window !== 'undefined' ? parseInt(sessionStorage.getItem('roomandjob_search_origin_scroll') || '0', 10) : 0);
     setTimeout(() => {
       window.scrollTo({ top: originY, behavior: 'smooth' });
     }, 40);
+  };
+
+  // Dedicated Reset All Filters handler
+  const handleResetAllFilters = () => {
+    setCommittedSearchQuery('');
+    setSearchQuery('');
+    setSelectedCity('All Cities');
+    setSelectedCategory('');
+    setCommissionFilter('all');
+    setVerifiedOnly(false);
+    syncUrl(currentCountry, activeTab, 'All Cities', '');
   };
 
   // Support browser Back/Forward navigation stepping through SEO URLs, search mode, & filters
@@ -475,6 +489,7 @@ export default function HomePage() {
             onSearchSubmit={handleSearchSubmit}
             isSearchMode={isSearchMode}
             onBackToDefaultFeed={handleBackToDefaultFeed}
+            onResetAllFilters={handleResetAllFilters}
             listings={filteredListings}
           />
         </div>
