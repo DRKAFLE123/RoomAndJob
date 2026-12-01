@@ -34,36 +34,11 @@ export default function WalletPage() {
   const [withdrawAmount, setWithdrawAmount] = useState('2500');
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
 
-  // Available and Pending Balances
-  const availableBalance = user?.wallet?.balance || 5800;
-  const pendingEscrowBalance = user?.wallet?.pendingBalance || 2400;
+  // Available and Pending Balances (zero for fresh users)
+  const availableBalance = user?.wallet?.balance ?? 0;
+  const pendingEscrowBalance = user?.wallet?.pendingBalance ?? 0;
 
-  const [transactions, setTransactions] = useState<Transaction[]>([
-    {
-      id: 'tx_1',
-      type: 'COMMISSION_CREDIT',
-      title: 'Service Charge: 2BHK Flat in Baneshwor',
-      amount: 2400,
-      status: 'COMPLETED',
-      date: 'Yesterday, 4:15 PM',
-    },
-    {
-      id: 'tx_2',
-      type: 'ESCROW_HOLD',
-      title: 'Pending Deal: Barista Job in Pulchowk (Awaiting Onboarding)',
-      amount: 1800,
-      status: 'PENDING',
-      date: 'Today, 11:30 AM',
-    },
-    {
-      id: 'tx_3',
-      type: 'COMMISSION_CREDIT',
-      title: 'Service Charge: Single Room in Kirtipur',
-      amount: 1125,
-      status: 'COMPLETED',
-      date: '20 Nov 2026',
-    },
-  ]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,7 +186,12 @@ export default function WalletPage() {
           </h2>
 
           <div className="space-y-3">
-            {transactions.map((tx) => (
+            {transactions.length === 0 ? (
+              <div className="py-10 text-center text-xs text-gray-400">
+                No service charge records yet.
+              </div>
+            ) : (
+              transactions.map((tx) => (
               <div 
                 key={tx.id}
                 className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-between"
@@ -251,7 +231,8 @@ export default function WalletPage() {
                   </span>
                 </div>
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 

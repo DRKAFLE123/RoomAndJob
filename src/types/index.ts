@@ -67,6 +67,8 @@ export type ThoughtCategory =
   | 'Area Question'
   | 'Rental Advice'
   | 'Scam Alert'
+  | 'Selling Furniture'
+  | 'Selling Furnished Room'
   | 'Community Discussion';
 
 export interface ReviewItem {
@@ -122,9 +124,12 @@ export interface Listing {
   dealsCompleted: number;
   createdAt: string;
   facilities?: string[];
-  jobType?: 'Full-time' | 'Part-time' | 'Weekend' | 'Remote' | 'Internship';
+  jobType?: 'Full-time' | 'Part-time' | 'Morning Shift' | 'Day Shift' | 'Evening / Night Shift' | '24 Hours' | 'Weekend' | 'Remote' | 'Internship' | 'Freelance / Contract' | string;
   workplaceType?: string; // e.g. 'Home / Private Residence', 'Corporate Office / Desk', 'Hospital / Clinic', 'Factory', 'Restaurant', etc.
   workingHours?: string;
+  deadline?: string | null;
+  is24Hours?: boolean;
+  hasFoodAndShelter?: boolean;
   requirements?: string;
   description?: string;
   videoUrl?: string; // Video walkthrough link (TikTok, Facebook, YouTube, Reels)

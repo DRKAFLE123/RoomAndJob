@@ -67,11 +67,14 @@ model User {
   password          String?
   name              String?
   role              Role         @default(USER)
+  posterRole        String?
   plan              Plan         @default(FREE)
   isPhoneVerified   Boolean      @default(false)
+  isEmailVerified   Boolean      @default(false)
   isStudentVerified Boolean      @default(false)
+  googleId          String?      @unique
   college           String?
-  rating            Float        @default(5.0)
+  rating            Float        @default(0)
   dealsCompleted    Int          @default(0)
   avatarUrl         String?
   createdAt         DateTime     @default(now())
@@ -88,17 +91,21 @@ model User {
   upgradeRequests   UpgradeRequest[]
 
   @@index([phone])
+  @@index([email])
 }
 
 model OtpVerification {
   id        String   @id @default(cuid())
-  phone     String
+  phone     String?
+  email     String?
+  purpose   String   @default("REGISTER")
   code      String
   expiresAt DateTime
   verified  Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([phone])
+  @@index([email])
 }
 
 model Post {
@@ -126,6 +133,9 @@ model Post {
   jobType           String?
   vacancies         Int          @default(1)
   workingHours      String?
+  deadline          DateTime?
+  is24Hours         Boolean      @default(false)
+  hasFoodAndShelter Boolean      @default(false)
 
   // Media
   images            String[]     @default([])

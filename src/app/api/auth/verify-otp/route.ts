@@ -4,7 +4,7 @@ import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const { phone, code, name, college, avatarUrl, isFirebaseVerified } = await req.json();
+    const { phone, code, name, college, avatarUrl, isFirebaseVerified, email, googleId } = await req.json();
 
     if (!phone || (!code && !isFirebaseVerified)) {
       return NextResponse.json({ error: 'Phone and 6-digit OTP code are required' }, { status: 400 });
@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
 
     const cleanPhone = phone.trim().replace(/\s+/g, '');
     const cleanCode = code ? code.trim() : '';
+    const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
 
     // Verify OTP: either Firebase verified or DB OTP verification
     let isValidOtp = Boolean(isFirebaseVerified);
@@ -50,18 +51,23 @@ export async function POST(req: NextRequest) {
     }
 
     // Find or create user
-    let user;
+    let user: any;
     try {
       user = await prisma.user.findUnique({
         where: { phone: cleanPhone },
       });
 
       if (!user) {
-        user = await prisma.user.create({
+        user = await (prisma.user as any).create({
           data: {
             phone: cleanPhone,
+            ...(cleanEmail && { email: cleanEmail, isEmailVerified: true }),
+            ...(googleId && { googleId }),
             name: name || `User ${cleanPhone.slice(-4)}`,
             avatarUrl: avatarUrl || null,
+            posterRole: null,
+            rating: 0,
+            dealsCompleted: 0,
             isPhoneVerified: true,
             isStudentVerified: Boolean(college),
             college: college || null,
@@ -76,10 +82,12 @@ export async function POST(req: NextRequest) {
           },
         });
       } else {
-        user = await prisma.user.update({
+        user = await (prisma.user as any).update({
           where: { id: user.id },
           data: {
             ...(name && { name }),
+            ...(cleanEmail && !user.email && { email: cleanEmail, isEmailVerified: true }),
+            ...(googleId && !user.googleId && { googleId }),
             ...(avatarUrl && { avatarUrl }),
             ...(college && { college, isStudentVerified: true }),
             isPhoneVerified: true,
@@ -91,13 +99,16 @@ export async function POST(req: NextRequest) {
       user = {
         id: `mock_user_${cleanPhone}`,
         phone: cleanPhone,
+        email: cleanEmail,
         name: name || `User ${cleanPhone.slice(-4)}`,
         avatarUrl: avatarUrl || null,
         role: college ? 'STUDENT' : 'USER',
+        posterRole: null,
         plan: 'FREE',
         isStudentVerified: Boolean(college),
         isPhoneVerified: true,
-        rating: 5.0,
+        isEmailVerified: Boolean(cleanEmail),
+        rating: 0,
         dealsCompleted: 0,
       };
     }

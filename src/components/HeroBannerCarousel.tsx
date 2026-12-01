@@ -335,15 +335,14 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
 
       {/* =========================================================================
           SWIPEABLE STORY-CARDS CONTAINER
-          Mobile: w-[84vw] with snap-x so the next card peeks inviting swipe
-          Desktop: Smooth full-width spotlight cards with interactive actions
+          Clean 1-card swipe viewport on both mobile and desktop (no cut-off peeks)
          ========================================================================= */}
       <div 
         ref={scrollContainerRef}
         onScroll={handleScroll}
         onTouchStart={() => setIsPaused(true)}
         onTouchEnd={() => setIsPaused(false)}
-        className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-1 pt-0.5 px-0.5 touch-pan-x scroll-smooth"
+        className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-1 pt-0.5 touch-pan-x scroll-smooth rounded-2xl sm:rounded-3xl"
       >
         {storyCards.map((card, idx) => {
           const Icon = card.icon;
@@ -354,7 +353,7 @@ export function HeroBannerCarousel({ currentCountry, onPostClick, onSelectTab }:
               style={{
                 background: card.customBg || undefined,
               }}
-              className={`w-[85vw] xs:w-[82vw] sm:w-[94%] md:w-full flex-shrink-0 snap-center rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-7 text-white relative overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between min-h-[220px] sm:min-h-[230px] md:min-h-[240px] bg-gradient-to-r ${card.gradient}`}
+              className={`w-full flex-shrink-0 snap-center rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-7 text-white relative overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between min-h-[195px] sm:min-h-[230px] md:min-h-[240px] bg-gradient-to-r ${card.gradient}`}
             >
               {/* Subtle ambient lighting blob */}
               <div className={`absolute top-0 right-1/4 w-60 h-60 rounded-full blur-3xl pointer-events-none ${card.glowColor}`} />

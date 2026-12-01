@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Listing, ListingComment } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -23,7 +22,10 @@ import {
   Bookmark,
   FileText,
   AlertCircle,
-  Play
+  Play,
+  ChevronLeft,
+  ChevronRight,
+  Users
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { getListingDetailUrl } from '@/utils/seoUrl';
@@ -84,17 +86,20 @@ export const formatCompactTime = (timeStr: string): string => {
 
 interface ListingCardProps {
   listing: Listing;
+  fullBleedMobile?: boolean;
 }
 
-export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
+export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobile = false }) => {
   const { user, openAuthModal } = useAuth();
   const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(listing.likesCount);
+  const [likesCount, setLikesCount] = useState(listing.likesCount ?? 0);
   const [isSaved, setIsSaved] = useState(false);
-  const initialSaves = listing.savesCount ?? (Math.max(1, Math.floor(listing.likesCount * 0.6) + (parseInt(listing.id.slice(-2), 16) || 2) % 7));
-  const [savesCount, setSavesCount] = useState<number>(initialSaves);
+  const [savesCount, setSavesCount] = useState<number>(listing.savesCount ?? 0);
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [imgRatios, setImgRatios] = useState<Record<number, number>>({});
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const touchStartXRef = useRef<number | null>(null);
 
   // Service fee toggle between percent and converted amount on hover/tap
   const [showFeeAmount, setShowFeeAmount] = useState(false);
@@ -102,25 +107,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
   const feeAmount = listing.commissionAmount || Math.round((listing.price * (listing.commissionPercent || 0)) / 100);
   const isDisplayingAmount = showFeeAmount || isFeeHovered;
 
-  // Public Q&A Modal State
+  // Public Q&A / Comments Modal State (no auto-comments)
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
   const [comments, setComments] = useState<ListingComment[]>(
-    listing.comments && listing.comments.length > 0
-      ? listing.comments
-      : [
-          {
-            id: `c_${listing.id}_1`,
-            author: 'Rohan KC',
-            text: listing.type === 'room' ? 'Is 24h water supply available in winter?' : 'Are shift timings flexible for students?',
-            createdAt: '2h ago',
-            reply: {
-              text: listing.type === 'room' ? 'Yes, we have a private deep-boring system + Melamchi line pipeline.' : 'Yes, morning and evening shifts can be arranged around class schedules.',
-              createdAt: '1h ago',
-              repliedBy: listing.posterName,
-              posterType: listing.posterType || 'person',
-            }
-          }
-        ]
+    listing.comments && listing.comments.length > 0 ? listing.comments : []
   );
 
   const handleAddComment = (text: string) => {
@@ -211,14 +201,18 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
     <>
       <article 
         id={`listing-${listing.id}`}
-        className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group touch-pan-y scroll-mt-24"
+        className={`bg-[#FFFFFF] overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group touch-pan-y scroll-mt-24 ${
+          fullBleedMobile
+            ? '-mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA]'
+            : 'rounded-2xl sm:rounded-3xl border border-[#DDE3EA]'
+        }`}
       >
       
       {/* 1. CARD TOP: Poster Info & Commission Badge */}
-      <div className="p-3.5 sm:p-4 pb-3 flex items-start justify-between border-b border-[#F2F5F9] gap-2">
+      <div className="p-3 sm:p-4 pb-2.5 sm:pb-3 flex items-start justify-between border-b border-[#F2F5F9] gap-2">
         
         {/* Poster Avatar & Details */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           <div className="w-9 h-9 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-center font-black text-[#073B70] text-xs flex-shrink-0">
             {listing.posterName.charAt(0)}
           </div>
@@ -260,7 +254,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
             <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5">
               <span className="flex items-center gap-0.5 font-semibold text-gray-700">
                 <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                {listing.posterRating}
+                {listing.dealsCompleted > 0 && listing.posterRating > 0 ? listing.posterRating : 'New'}
               </span>
               <span>•</span>
               <span>{listing.dealsCompleted} deals</span>
@@ -312,112 +306,343 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
 
       </div>
 
-      {/* 2. CARD IMAGE WITH BEAUTIFUL OVERLAYS */}
-      <div className="relative w-full h-52 sm:h-56 bg-[#F2F5F9] overflow-hidden group select-none touch-pan-y">
-        {/* Unavailable / Taken Property Badge */}
-        {(listing.isUnavailable || listing.status === 'TAKEN') && (
-          <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-20 pointer-events-none">
-            <span className="px-3.5 py-1.5 rounded-full bg-red-600 text-white text-xs font-black tracking-wide uppercase shadow-lg border border-white/30 flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4" />
-              <span>Taken / Unavailable</span>
-            </span>
-          </div>
-        )}
+      {/* 2. CARD MEDIA OR NATIVE NO-PHOTO ANNOUNCEMENT CARD */}
+      {(() => {
+        const uploadedImages = (listing.images || []).filter(
+          (src) => src && !src.startsWith('data:image/svg+xml')
+        );
+        const isNoPhotoPost =
+          listing.hasAutoGeneratedPoster ||
+          uploadedImages.length === 0 ||
+          Boolean(listing.images?.[0]?.startsWith('data:image/svg+xml'));
 
-        <Link 
-          href={getListingDetailUrl(listing)} 
-          onClick={() => {
-            if (typeof window !== 'undefined') {
-              sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
-              sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
-            }
-          }}
-          className="block w-full h-full relative"
-        >
-          <Image
-            src={listing.images[0]}
-            alt={listing.title}
-            fill
-            draggable={false}
-            unoptimized={Boolean(listing.images[0]?.startsWith('data:'))}
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover group-hover:scale-103 transition-transform duration-300 pointer-events-none select-none"
-          />
-          
-          {/* Top-Left Category Badge */}
-          <div className="absolute top-3 left-3">
-            <span className="inline-flex items-center gap-1 bg-[#073B70]/90 backdrop-blur-md text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">
-              {listing.category === 'Shutter' ? <Store className="w-3 h-3" /> : listing.type === 'room' ? <Home className="w-3 h-3" /> : <Briefcase className="w-3 h-3" />}
-              <span>{listing.category}</span>
-            </span>
-          </div>
+        // A. NATIVE PHOTO-LESS CARD (for Rooms or Jobs posted without photos — crisp native typography!)
+        if (isNoPhotoPost) {
+          const isJob = listing.type === 'job';
+          const bodySnippet = listing.requirements?.trim() || listing.remarks?.trim() || listing.description?.trim() || '';
+          const shelterText = listing.country === 'Nepal' ? 'Khana Basna Included' : 'Food & Lodge Included';
 
-          {/* Video Tour Indicator Badge */}
-          {listing.videoUrl && (
-            <div className="absolute top-3 right-12 z-10 pointer-events-none">
-              <span className="inline-flex items-center gap-1.5 bg-black/85 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-1 rounded-lg border border-white/20 shadow-xs">
-                <Play className="w-2.5 h-2.5 fill-white text-white shrink-0" />
-                <span>Video Tour</span>
-              </span>
+          return (
+            <div className="relative mx-3 sm:mx-4 mt-2.5 sm:mt-3 mb-1 rounded-xl sm:rounded-2xl overflow-hidden border border-[#DDE3EA] shadow-2xs">
+              <Link
+                href={getListingDetailUrl(listing)}
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                    sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
+                  }
+                }}
+                className="block p-3.5 sm:p-5 text-white relative"
+                style={{
+                  background: isJob
+                    ? 'linear-gradient(135deg, #0B2545 0%, #133C68 55%, #073B70 100%)'
+                    : 'linear-gradient(135deg, #052A50 0%, #073B70 60%, #0A4D92 100%)',
+                }}
+              >
+                {/* Unavailable Overlay */}
+                {(listing.isUnavailable || listing.status === 'TAKEN') && (
+                  <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black uppercase">
+                    <AlertCircle className="w-3 h-3" />
+                    <span>Taken / Unavailable</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pr-9">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FF8500] text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wide">
+                    {isJob ? <Briefcase className="w-3 h-3" /> : <Home className="w-3 h-3" />}
+                    <span>{isJob ? `Job Opening • ${listing.category}` : `Available • ${listing.category}`}</span>
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-blue-100">
+                  {isJob && listing.vacancies && (
+                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 px-2 py-0.5 rounded-md">
+                      <Users className="w-3 h-3 text-[#FF8500]" />
+                      <span>{listing.vacancies} {listing.vacancies > 1 ? 'Vacancies' : 'Vacancy'}</span>
+                    </span>
+                  )}
+                  {isJob && listing.is24Hours && (
+                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 px-2 py-0.5 rounded-md">
+                      <Clock className="w-3 h-3 text-amber-300" />
+                      <span>24 Hrs Duty</span>
+                    </span>
+                  )}
+                  {isJob && listing.hasFoodAndShelter && (
+                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 px-2 py-0.5 rounded-md">
+                      <Check className="w-3 h-3" />
+                      <span>{shelterText}</span>
+                    </span>
+                  )}
+                </div>
+
+                {bodySnippet && (
+                  <p className="mt-2.5 text-xs sm:text-sm text-slate-100/95 leading-relaxed line-clamp-4 font-medium bg-white/5 border border-white/10 rounded-xl p-3">
+                    {bodySnippet}
+                  </p>
+                )}
+
+                {!bodySnippet && (
+                  <p className="mt-2.5 text-xs text-blue-100/80 italic">
+                    Tap to view full details and contact poster directly.
+                  </p>
+                )}
+              </Link>
+
+              {/* Bookmark Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!user) {
+                    openAuthModal();
+                    return;
+                  }
+                  const nextState = !isSaved;
+                  setIsSaved(nextState);
+                  setSavesCount((prev) => (nextState ? prev + 1 : Math.max(0, prev - 1)));
+                  setToastMsg(nextState ? `Saved! (${savesCount + 1} people saved this)` : 'Removed from saved listings');
+                  setTimeout(() => setToastMsg(null), 3000);
+                }}
+                title={isSaved ? 'Saved' : 'Save Listing'}
+                aria-label={isSaved ? 'Saved' : 'Save Listing'}
+                className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition transform active:scale-90 cursor-pointer ${
+                  isSaved
+                    ? 'bg-[#FF8500] text-white shadow-[#FF8500]/30'
+                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-[#073B70]'
+                }`}
+              >
+                <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-white text-white' : 'text-gray-700'}`} />
+              </button>
+
+              {toastMsg && (
+                <div className="px-3 py-1.5 bg-emerald-600 text-white text-[10px] font-bold text-center">
+                  {toastMsg}
+                </div>
+              )}
             </div>
-          )}
+          );
+        }
 
-          {/* Auto-Generated Poster / Remarks Indicator Badge */}
-          {(listing.hasAutoGeneratedPoster || (listing.images?.[0] && listing.images[0].startsWith('data:image/svg+xml'))) && (
-            <div className="absolute top-3 right-12 z-10 pointer-events-none">
-              <span className="inline-flex items-center gap-1 bg-[#073B70]/90 backdrop-blur-md text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-amber-400/30 shadow-xs">
-                <FileText className="w-3 h-3 text-amber-300" /> Remarks Poster
-              </span>
-            </div>
-          )}
+        // B. UPLOADED PHOTO(S) WITH FACEBOOK-STYLE ADAPTIVE FRAMING + MULTI-PHOTO CAROUSEL
+        const totalImgs = uploadedImages.length;
+        const safeIdx = Math.min(activeImgIdx, totalImgs - 1);
+        const currentSrc = uploadedImages[safeIdx];
+        const currentRatio = imgRatios[safeIdx] ?? null;
+        const isExtremeAspect = currentRatio !== null && (currentRatio < 0.68 || currentRatio > 2.4);
+        const isPortrait = currentRatio !== null && currentRatio >= 0.68 && currentRatio < 0.95;
 
-          {/* Bottom-Left Price Tag (Clean, Proportionate Size) */}
-          <div className="absolute bottom-2.5 left-2.5 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/80 shadow-sm">
-            <span className="text-xs sm:text-sm font-extrabold text-[#073B70]">
-              {formatPrice(listing.price, listing.city)}
-            </span>
-            <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium ml-0.5">/{listing.pricePeriod || 'month'}</span>
+        return (
+          <div
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.targetTouches[0].clientX;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null || totalImgs <= 1) return;
+              const diff = touchStartXRef.current - e.changedTouches[0].clientX;
+              if (diff > 45 && safeIdx < totalImgs - 1) setActiveImgIdx(safeIdx + 1);
+              if (diff < -45 && safeIdx > 0) setActiveImgIdx(safeIdx - 1);
+              touchStartXRef.current = null;
+            }}
+            className={`relative w-full bg-[#F2F5F9] border-b border-[#EEF2F6] overflow-hidden group select-none touch-pan-y ${
+              isExtremeAspect ? 'h-[330px] sm:h-[420px]' : ''
+            }`}
+          >
+            {/* Unavailable / Taken Property Badge */}
+            {(listing.isUnavailable || listing.status === 'TAKEN') && (
+              <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-20 pointer-events-none">
+                <span className="px-3.5 py-1.5 rounded-full bg-red-600 text-white text-xs font-black tracking-wide uppercase shadow-lg border border-white/30 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4" />
+                  <span>Taken / Unavailable</span>
+                </span>
+              </div>
+            )}
+
+            <Link
+              href={getListingDetailUrl(listing)}
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                  sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
+                }
+              }}
+              className="block w-full h-full relative"
+            >
+              {isExtremeAspect && currentSrc && (
+                <img
+                  src={currentSrc}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none select-none"
+                />
+              )}
+
+              <img
+                src={currentSrc}
+                alt={listing.title}
+                draggable={false}
+                onLoad={(e) => {
+                  const el = e.currentTarget;
+                  if (el.naturalWidth && el.naturalHeight) {
+                    const ratio = el.naturalWidth / el.naturalHeight;
+                    setImgRatios((prev) =>
+                      prev[safeIdx] === ratio ? prev : { ...prev, [safeIdx]: ratio }
+                    );
+                  }
+                }}
+                className={
+                  isExtremeAspect
+                    ? 'relative z-[1] w-full h-full object-contain p-0.5 transition-transform duration-300 pointer-events-none select-none'
+                    : isPortrait
+                    ? 'relative z-[1] w-full h-auto max-h-[420px] sm:max-h-[520px] object-cover group-hover:scale-[1.01] transition-transform duration-300 pointer-events-none select-none block'
+                    : 'relative z-[1] w-full h-auto min-h-[200px] max-h-[380px] sm:max-h-[480px] object-cover group-hover:scale-[1.01] transition-transform duration-300 pointer-events-none select-none block'
+                }
+              />
+
+              {/* Top-Left Category Badge */}
+              <div className="absolute top-2.5 left-2.5 z-[2]">
+                <span className="inline-flex items-center gap-1 bg-[#073B70]/90 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-sm">
+                  {listing.category === 'Shutter' ? (
+                    <Store className="w-3 h-3" />
+                  ) : listing.type === 'room' ? (
+                    <Home className="w-3 h-3" />
+                  ) : (
+                    <Briefcase className="w-3 h-3" />
+                  )}
+                  <span>{listing.category}</span>
+                </span>
+              </div>
+
+              {/* Photo Counter Pill when multi-photo */}
+              {totalImgs > 1 && (
+                <div className="absolute bottom-2.5 right-2.5 z-[2] px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md text-white text-[10px] font-bold pointer-events-none">
+                  {safeIdx + 1} / {totalImgs}
+                </div>
+              )}
+
+              {/* Video Tour Indicator Badge */}
+              {listing.videoUrl && (
+                <div className="absolute top-2.5 right-12 z-10 pointer-events-none">
+                  <span className="inline-flex items-center gap-1 bg-black/85 backdrop-blur-md text-white text-[10px] font-black px-2 py-1 rounded-lg border border-white/20 shadow-xs">
+                    <Play className="w-2.5 h-2.5 fill-white text-white shrink-0" />
+                    <span>Video</span>
+                  </span>
+                </div>
+              )}
+            </Link>
+
+            {/* Inline Multi-Photo Carousel Arrows */}
+            {totalImgs > 1 && (
+              <>
+                {safeIdx > 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setActiveImgIdx(safeIdx - 1);
+                    }}
+                    aria-label="Previous photo"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                )}
+                {safeIdx < totalImgs - 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setActiveImgIdx(safeIdx + 1);
+                    }}
+                    aria-label="Next photo"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[2] flex items-center gap-1">
+                  {uploadedImages.map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`h-1.5 rounded-full transition-all ${
+                        safeIdx === idx ? 'w-4 bg-white' : 'w-1.5 bg-white/55'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Top-Right Saved / Bookmark Button */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!user) {
+                  openAuthModal();
+                  return;
+                }
+                const nextState = !isSaved;
+                setIsSaved(nextState);
+                setSavesCount((prev) => (nextState ? prev + 1 : Math.max(0, prev - 1)));
+                setToastMsg(nextState ? `Saved! (${savesCount + 1} people saved this)` : 'Removed from saved listings');
+                setTimeout(() => setToastMsg(null), 3000);
+              }}
+              title={isSaved ? 'Saved' : 'Save Listing'}
+              aria-label={isSaved ? 'Saved' : 'Save Listing'}
+              className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition transform active:scale-90 cursor-pointer ${
+                isSaved
+                  ? 'bg-[#FF8500] text-white shadow-[#FF8500]/30'
+                  : 'bg-white/90 hover:bg-white text-gray-600 hover:text-[#073B70]'
+              }`}
+            >
+              <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-white text-white' : 'text-gray-700'}`} />
+            </button>
+
+            {/* Saved Feedback Badge */}
+            {toastMsg && (
+              <div className="absolute top-12 right-3 z-20 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold shadow-md animate-in fade-in">
+                {toastMsg}
+              </div>
+            )}
           </div>
-        </Link>
+        );
+      })()}
 
-        {/* Top-Right Saved / Bookmark Button */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!user) {
-              openAuthModal();
-              return;
-            }
-            const nextState = !isSaved;
-            setIsSaved(nextState);
-            setSavesCount((prev) => (nextState ? prev + 1 : Math.max(0, prev - 1)));
-            setToastMsg(nextState ? `Saved! (${savesCount + 1} people saved this)` : 'Removed from saved listings');
-            setTimeout(() => setToastMsg(null), 3000);
-          }}
-          title={isSaved ? "Saved" : "Save Listing"}
-          aria-label={isSaved ? "Saved" : "Save Listing"}
-          className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition transform active:scale-90 ${
-            isSaved 
-              ? 'bg-[#FF8500] text-white shadow-[#FF8500]/30' 
-              : 'bg-white/90 hover:bg-white text-gray-600 hover:text-[#073B70]'
-          }`}
-        >
-          <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-white text-white' : 'text-gray-700'}`} />
-        </button>
-
-        {/* Saved Feedback Badge */}
-        {toastMsg && (
-          <div className="absolute top-12 right-3 z-20 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold shadow-md animate-in fade-in">
-            {toastMsg}
-          </div>
-        )}
-      </div>
-
-      {/* 3. CARD CONTENT DETAILS */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+      {/* 3. CARD CONTENT DETAILS (Price / Monthly Rent neatly managed in body so small photos are never overlapped) */}
+      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5">
         <div>
+          {/* Clean Monthly Rent / Salary Row */}
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            {listing.type === 'job' && listing.price === 0 ? (
+              <>
+                <span className="text-sm sm:text-base font-black text-[#073B70]">
+                  {/intern/i.test(listing.jobType || '') ? 'Unpaid Intern' : 'Unpaid'}
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                  Compensation
+                </span>
+              </>
+            ) : (
+              <>
+                <div className="inline-flex items-baseline gap-1">
+                  <span className="text-sm sm:text-base font-black text-[#073B70]">
+                    {formatPrice(listing.price, listing.city)}
+                  </span>
+                  <span className="text-[11px] text-gray-500 font-semibold">
+                    /{listing.pricePeriod || 'month'}
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                  {listing.type === 'room' ? 'Monthly Rent' : 'Monthly Salary'}
+                </span>
+              </>
+            )}
+          </div>
+
           {/* Title */}
           <Link 
             href={getListingDetailUrl(listing)}
@@ -434,7 +659,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
           </Link>
 
           {/* Location & Landmark (Cleanly Aligned) */}
-          <div className="mt-2.5 flex items-baseline justify-between gap-2 text-xs">
+          <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-[#263445] min-w-0">
               <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 self-center" />
               <span className="truncate">{listing.area}, {listing.city}</span>
@@ -473,11 +698,37 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
             </div>
           )}
 
-          {(listing.jobType || listing.workplaceType) && (
+          {/* Job Schedule, Shift, 24h Duty, Khana Basna / Food & Lodge, and Deadline Pills */}
+          {(listing.jobType || listing.workingHours || listing.workplaceType || listing.is24Hours || listing.hasFoodAndShelter || listing.deadline) && (
             <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-              {listing.jobType && (
-                <span className="text-[11px] bg-blue-50 text-[#073B70] font-bold px-2 py-0.5 rounded-md border border-blue-200">
-                  {listing.jobType}
+              {listing.is24Hours ? (
+                <span className="text-[11px] bg-blue-50 text-[#073B70] font-bold px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#073B70]" />
+                  <span>24 Hrs Duty</span>
+                </span>
+              ) : (
+                <>
+                  {listing.jobType && (
+                    <span className="text-[11px] bg-blue-50 text-[#073B70] font-bold px-2 py-0.5 rounded-md border border-blue-200">
+                      {listing.jobType}
+                    </span>
+                  )}
+                  {listing.workingHours && (
+                    <span className="text-[11px] bg-slate-100 text-[#263445] font-bold px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-[#073B70]" />
+                      <span>{listing.workingHours}</span>
+                    </span>
+                  )}
+                </>
+              )}
+              {listing.hasFoodAndShelter && (
+                <span className="text-[11px] bg-emerald-50 text-[#1E9E5A] font-bold px-2 py-0.5 rounded-md border border-emerald-200">
+                  {listing.country === 'Nepal' ? 'Khana Basna' : 'Food & Lodge'}
+                </span>
+              )}
+              {listing.deadline && (
+                <span className="text-[11px] bg-red-50 text-red-700 font-bold px-2 py-0.5 rounded-md border border-red-200">
+                  Deadline: {new Date(listing.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </span>
               )}
               {listing.workplaceType && (
@@ -506,8 +757,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing }) => {
         </div>
 
         {/* 4. CARD FOOTER: Social stats (Like, Comment, Share) & Action button */}
-        <div className="pt-3 border-t border-[#F2F5F9] flex items-center justify-between">
-          <div className="flex items-center gap-4 sm:gap-5 text-gray-500">
+        <div className="pt-2.5 sm:pt-3 border-t border-[#F2F5F9] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3.5 sm:gap-5 text-gray-500">
             {/* React / Like */}
             <button 
               onClick={handleLike}

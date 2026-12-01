@@ -10,13 +10,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Google authentication details missing' }, { status: 400 });
     }
 
-    // Try finding existing user by name or registered details
-    let existingUser = null;
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+    // Lookup existing user by googleId or email (case-insensitive)
+    let existingUser: any = null;
     try {
-      if (name) {
-        existingUser = await prisma.user.findFirst({
-          where: {
-            name: { equals: name, mode: 'insensitive' },
+      const conditions: any[] = [];
+      if (googleId) conditions.push({ googleId });
+      if (cleanEmail) conditions.push({ email: { equals: cleanEmail, mode: 'insensitive' } });
+
+      if (conditions.length > 0) {
+        existingUser = await (prisma.user as any).findFirst({
+          where: { OR: conditions },
+          include: {
+            wallet: {
+              select: { balance: true, pendingBalance: true },
+            },
           },
         });
       }
@@ -24,8 +33,20 @@ export async function POST(req: NextRequest) {
       console.warn('DB lookup note in google auth:', e);
     }
 
-    // If user already exists and has a verified phone number:
-    if (existingUser && existingUser.phone && existingUser.isPhoneVerified) {
+    // If user already exists and has a compulsory mobile number:
+    if (existingUser && existingUser.phone) {
+      // Backfill googleId / isEmailVerified if missing
+      try {
+        await (prisma.user as any).update({
+          where: { id: existingUser.id },
+          data: {
+            ...(googleId && !existingUser.googleId ? { googleId } : {}),
+            ...(avatarUrl && !existingUser.avatarUrl ? { avatarUrl } : {}),
+            isEmailVerified: true,
+          },
+        });
+      } catch {}
+
       const token = await createSessionToken({
         userId: existingUser.id,
         phone: existingUser.phone,
@@ -35,9 +56,27 @@ export async function POST(req: NextRequest) {
         isStudentVerified: existingUser.isStudentVerified,
       });
 
+      const sanitizedUser = {
+        id: existingUser.id,
+        phone: existingUser.phone,
+        email: existingUser.email || cleanEmail,
+        name: existingUser.name,
+        role: existingUser.role,
+        posterRole: existingUser.posterRole ?? null,
+        plan: existingUser.plan,
+        isPhoneVerified: existingUser.isPhoneVerified,
+        isEmailVerified: true,
+        isStudentVerified: existingUser.isStudentVerified,
+        college: existingUser.college,
+        rating: existingUser.rating,
+        dealsCompleted: existingUser.dealsCompleted,
+        avatarUrl: existingUser.avatarUrl || avatarUrl || null,
+        wallet: existingUser.wallet || { balance: 0, pendingBalance: 0 },
+      };
+
       const response = NextResponse.json({
         success: true,
-        user: existingUser,
+        user: sanitizedUser,
         needsPhone: false,
       });
 
@@ -48,19 +87,19 @@ export async function POST(req: NextRequest) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: 30 * 24 * 60 * 60, // 30 days
+        maxAge: 30 * 24 * 60 * 60,
       });
 
       return response;
     }
 
-    // If new user or phone is not yet verified:
+    // If new Google user or phone is not yet linked:
     // Compulsory mobile number linking is required!
     return NextResponse.json({
       success: true,
       needsPhone: true,
       googleUser: {
-        email: email || '',
+        email: cleanEmail,
         name: name || '',
         avatarUrl: avatarUrl || '',
         googleId: googleId || '',

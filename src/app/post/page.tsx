@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -38,7 +38,8 @@ import {
   ExternalLink,
   Sparkles,
   Loader2,
-  Cloud
+  Cloud,
+  RotateCcw
 } from 'lucide-react';
 
 const THOUGHT_CATEGORIES = [
@@ -46,6 +47,8 @@ const THOUGHT_CATEGORIES = [
   'Area Question',
   'Rental Advice',
   'Scam Alert',
+  'Selling Furniture',
+  'Selling Furnished Room',
   'Community Discussion',
 ];
 
@@ -73,9 +76,11 @@ function PostPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryType = searchParams.get('type');
-  const { user, openAuthModal, updateUser } = useAuth();
+  const resumeParam = searchParams.get('resume') === '1';
+  const { user, openAuthModal, updateUser, savePosterRole } = useAuth();
 
   const [step, setStep] = useState<number>(1);
+  const [maxStepReached, setMaxStepReached] = useState<number>(1);
   const [postType, setPostType] = useState<'ROOM' | 'JOB' | 'THOUGHT' | null>(null);
   const [thoughtContent, setThoughtContent] = useState<string>('');
   const [showRoleSetupModal, setShowRoleSetupModal] = useState<boolean>(false);
@@ -85,48 +90,19 @@ function PostPageContent() {
   );
 
   const [draftToast, setDraftToast] = useState<string | null>(null);
+  const [isDraftResumed, setIsDraftResumed] = useState<boolean>(false);
+  const hasHydratedDraftRef = useRef<boolean>(false);
 
-  // Sync initial type from query params (e.g. /post?type=room, /post?type=job, /post?type=thought)
-  useEffect(() => {
-    if (queryType) {
-      const lower = queryType.toLowerCase();
-      if (lower === 'room') {
-        setPostType('ROOM');
-      } else if (lower === 'job') {
-        setPostType('JOB');
-      } else if (lower === 'thought') {
-        setPostType('THOUGHT');
-        setCategory('Community Thought');
-      }
-    } else if (!postType) {
-      setIsPostTypeModalOpen(true);
+  const goToStep = useCallback((nextStep: number) => {
+    setError(null);
+    setStep(nextStep);
+    if (nextStep < 5) {
+      setMaxStepReached((prev) => Math.max(prev, nextStep));
     }
-  }, [queryType]);
-
-  const handleSaveDraft = () => {
-    try {
-      const draftData = {
-        postType,
-        category,
-        title,
-        thoughtContent,
-        price,
-        deposit,
-        commissionPercent,
-        selectedArea,
-        city,
-        currentCountry,
-        landmark,
-        savedAt: new Date().toISOString(),
-      };
-      localStorage.setItem('roomandjob_post_draft', JSON.stringify(draftData));
-      setDraftToast('Draft saved successfully! You can resume anytime.');
-      setTimeout(() => setDraftToast(null), 3500);
-    } catch {
-      setDraftToast('Unable to save draft.');
-      setTimeout(() => setDraftToast(null), 3000);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  };
+  }, []);
 
   // One-time role assignment check: if user hasn't set role yet, ask once
   useEffect(() => {
@@ -140,10 +116,10 @@ function PostPageContent() {
     }
   }, [user]);
 
-  const handleRoleAssigned = (role: 'person' | 'agency') => {
+  const handleRoleAssigned = async (role: 'person' | 'agency') => {
     setPosterRoleType(role);
-    updateUser({ posterRole: role });
     setShowRoleSetupModal(false);
+    await savePosterRole(role);
   };
   
   // Form fields (Default empty so no option is pre-selected)
@@ -163,29 +139,6 @@ function PostPageContent() {
 
   // Currency symbol helper based on current country
   const currencySymbol = currentCountry === 'India' ? '₹' : currentCountry === 'South Korea' ? '₩' : currentCountry === 'Japan' ? '¥' : 'NPR';
-
-  // Sync country with localStorage if user previously selected in Navbar
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('roomandjob_country') as 'Nepal' | 'India' | 'South Korea' | 'Japan';
-      if (saved && (saved === 'Nepal' || saved === 'India' || saved === 'South Korea' || saved === 'Japan')) {
-        setCurrentCountry(saved);
-        if (saved === 'India') {
-          setCity('Delhi NCR');
-          setSelectedArea('Lajpat Nagar');
-        } else if (saved === 'South Korea') {
-          setCity('Seoul');
-          setSelectedArea('Sinrim-dong');
-        } else if (saved === 'Japan') {
-          setCity('Tokyo');
-          setSelectedArea('Shin-Okubo');
-        } else {
-          setCity('Kathmandu');
-          setSelectedArea('Baneshwor');
-        }
-      }
-    }
-  }, []);
 
   const handleCountryChange = (c: string) => {
     const countryName = (c === 'India' || c === 'South Korea' || c === 'Japan' || c === 'Nepal') ? c : 'Nepal';
@@ -235,9 +188,14 @@ function PostPageContent() {
   
   // Job specifics
   const [jobType, setJobType] = useState<string>('');
+  const [jobShift, setJobShift] = useState<string>('');
+  const [jobPayMode, setJobPayMode] = useState<'full_time' | 'paid_intern' | 'unpaid_intern'>('full_time');
   const [workplaceType, setWorkplaceType] = useState<string>('Home / Private Residence');
   const [vacancies, setVacancies] = useState<string>('1');
   const [workingHours, setWorkingHours] = useState<string>('');
+  const [deadline, setDeadline] = useState<string>('');
+  const [is24Hours, setIs24Hours] = useState<boolean>(false);
+  const [hasFoodAndShelter, setHasFoodAndShelter] = useState<boolean>(false);
   const [requirements, setRequirements] = useState<string>('');
   const [videoUrl, setVideoUrl] = useState<string>('');
 
@@ -448,6 +406,265 @@ function PostPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [successPostId, setSuccessPostId] = useState<string | null>(null);
 
+  const persistDraftToStorage = useCallback(
+    (payload: Record<string, any>) => {
+      if (typeof window === 'undefined') return false;
+      try {
+        localStorage.setItem('roomandjob_post_draft', JSON.stringify(payload));
+        return true;
+      } catch {
+        // Fallback if un-uploaded huge base64 images exceed localStorage quota: keep CDN URLs & smaller previews
+        try {
+          const compactImages = Array.isArray(payload.images)
+            ? payload.images.filter((src: string) => typeof src === 'string' && (!src.startsWith('data:') || src.length < 150000))
+            : [];
+          localStorage.setItem('roomandjob_post_draft', JSON.stringify({ ...payload, images: compactImages }));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    },
+    []
+  );
+
+  const buildDraftPayload = useCallback(() => {
+    return {
+      step,
+      maxStepReached,
+      postType,
+      category,
+      title,
+      description,
+      thoughtContent,
+      price,
+      deposit,
+      commissionPercent,
+      currentCountry,
+      city,
+      areaInput,
+      selectedArea,
+      landmark,
+      whoCanRent,
+      selectedFacilities,
+      jobType,
+      jobShift,
+      jobPayMode,
+      workplaceType,
+      vacancies,
+      workingHours,
+      deadline,
+      is24Hours,
+      hasFoodAndShelter,
+      requirements,
+      videoUrl,
+      remarks,
+      images,
+      savedAt: new Date().toISOString(),
+    };
+  }, [
+    step,
+    maxStepReached,
+    postType,
+    category,
+    title,
+    description,
+    thoughtContent,
+    price,
+    deposit,
+    commissionPercent,
+    currentCountry,
+    city,
+    areaInput,
+    selectedArea,
+    landmark,
+    whoCanRent,
+    selectedFacilities,
+    jobType,
+    jobShift,
+    jobPayMode,
+    workplaceType,
+    vacancies,
+    workingHours,
+    deadline,
+    is24Hours,
+    hasFoodAndShelter,
+    requirements,
+    videoUrl,
+    remarks,
+    images,
+  ]);
+
+  const handleSaveDraft = () => {
+    const ok = persistDraftToStorage(buildDraftPayload());
+    setDraftToast(ok ? 'Draft saved! You can resume anytime.' : 'Unable to save draft.');
+    setTimeout(() => setDraftToast(null), 3500);
+  };
+
+  const handleDiscardDraft = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('roomandjob_post_draft');
+    }
+    setIsDraftResumed(false);
+    setStep(1);
+    setMaxStepReached(1);
+    setCategory(postType === 'THOUGHT' ? 'Community Discussion' : '');
+    setTitle('');
+    setDescription('');
+    setThoughtContent('');
+    setPrice('');
+    setDeposit('');
+    setCommissionPercent(10);
+    setLandmark('');
+    setJobType('');
+    setJobShift('');
+    setJobPayMode('full_time');
+    setWorkingHours('');
+    setDeadline('');
+    setIs24Hours(false);
+    setHasFoodAndShelter(false);
+    setRequirements('');
+    setVideoUrl('');
+    setRemarks('');
+    setImages([]);
+    setError(null);
+  };
+
+  // Hydrate draft or initial query type on mount cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    let restored = false;
+    try {
+      const raw = localStorage.getItem('roomandjob_post_draft');
+      if (raw) {
+        const d = JSON.parse(raw);
+        const hasMeaningfulDraft = Boolean(
+          d?.postType &&
+            (d.step || 1) < 5 &&
+            (d.category ||
+              d.title ||
+              d.thoughtContent ||
+              d.price ||
+              d.remarks ||
+              d.requirements ||
+              (Array.isArray(d.images) && d.images.length > 0) ||
+              (d.step || 1) > 1)
+        );
+        const matchesQuery =
+          resumeParam || !queryType || queryType.toUpperCase() === String(d.postType).toUpperCase();
+
+        if (hasMeaningfulDraft && matchesQuery) {
+          const restoredStep = Math.min(Math.max(Number(d.step) || 1, 1), 4);
+          const restoredMax = Math.min(Math.max(Number(d.maxStepReached) || restoredStep, restoredStep), 4);
+          setPostType(d.postType);
+          setStep(restoredStep);
+          setMaxStepReached(restoredMax);
+          if (typeof d.category === 'string') setCategory(d.category);
+          if (typeof d.title === 'string') setTitle(d.title);
+          if (typeof d.description === 'string') setDescription(d.description);
+          if (typeof d.thoughtContent === 'string') setThoughtContent(d.thoughtContent);
+          if (typeof d.price === 'string') setPrice(d.price);
+          if (typeof d.deposit === 'string') setDeposit(d.deposit);
+          if (typeof d.commissionPercent === 'number') setCommissionPercent(d.commissionPercent);
+          if (d.currentCountry === 'Nepal' || d.currentCountry === 'India' || d.currentCountry === 'South Korea' || d.currentCountry === 'Japan') {
+            setCurrentCountry(d.currentCountry);
+          }
+          if (typeof d.city === 'string') setCity(d.city);
+          if (typeof d.areaInput === 'string') setAreaInput(d.areaInput);
+          if (typeof d.selectedArea === 'string') setSelectedArea(d.selectedArea);
+          if (typeof d.landmark === 'string') setLandmark(d.landmark);
+          if (typeof d.whoCanRent === 'string') setWhoCanRent(d.whoCanRent);
+          if (Array.isArray(d.selectedFacilities)) setSelectedFacilities(d.selectedFacilities);
+          if (typeof d.jobType === 'string') setJobType(d.jobType);
+          if (typeof d.jobShift === 'string') setJobShift(d.jobShift);
+          if (d.jobPayMode === 'full_time' || d.jobPayMode === 'paid_intern' || d.jobPayMode === 'unpaid_intern') {
+            setJobPayMode(d.jobPayMode);
+          }
+          if (typeof d.workplaceType === 'string') setWorkplaceType(d.workplaceType);
+          if (typeof d.vacancies === 'string') setVacancies(d.vacancies);
+          if (typeof d.workingHours === 'string') setWorkingHours(d.workingHours);
+          if (typeof d.deadline === 'string') setDeadline(d.deadline);
+          if (typeof d.is24Hours === 'boolean') setIs24Hours(d.is24Hours);
+          if (typeof d.hasFoodAndShelter === 'boolean') setHasFoodAndShelter(d.hasFoodAndShelter);
+          if (typeof d.requirements === 'string') setRequirements(d.requirements);
+          if (typeof d.videoUrl === 'string') setVideoUrl(d.videoUrl);
+          if (typeof d.remarks === 'string') setRemarks(d.remarks);
+          if (Array.isArray(d.images)) setImages(d.images);
+          setIsDraftResumed(true);
+          setIsPostTypeModalOpen(false);
+          restored = true;
+        }
+      }
+    } catch {}
+
+    if (!restored) {
+      const savedCountry = localStorage.getItem('roomandjob_country') as 'Nepal' | 'India' | 'South Korea' | 'Japan';
+      if (savedCountry === 'India') {
+        setCurrentCountry('India');
+        setCity('Delhi NCR');
+        setSelectedArea('Lajpat Nagar');
+      } else if (savedCountry === 'South Korea') {
+        setCurrentCountry('South Korea');
+        setCity('Seoul');
+        setSelectedArea('Sinrim-dong');
+      } else if (savedCountry === 'Japan') {
+        setCurrentCountry('Japan');
+        setCity('Tokyo');
+        setSelectedArea('Shin-Okubo');
+      } else if (savedCountry === 'Nepal') {
+        setCurrentCountry('Nepal');
+        setCity('Kathmandu');
+        setSelectedArea('Baneshwor');
+      }
+
+      if (queryType) {
+        const lower = queryType.toLowerCase();
+        if (lower === 'room') setPostType('ROOM');
+        else if (lower === 'job') setPostType('JOB');
+        else if (lower === 'thought') {
+          setPostType('THOUGHT');
+          setCategory('Community Discussion');
+        }
+      } else {
+        setIsPostTypeModalOpen(true);
+      }
+    }
+
+    hasHydratedDraftRef.current = true;
+  }, [queryType, resumeParam]);
+
+  // Auto-save draft automatically whenever user edits any field or changes steps
+  useEffect(() => {
+    if (!hasHydratedDraftRef.current) return;
+    if (!postType || step >= 5) return;
+
+    const hasMeaningfulProgress = Boolean(
+      category ||
+        title.trim() ||
+        thoughtContent.trim() ||
+        price ||
+        remarks.trim() ||
+        requirements.trim() ||
+        images.length > 0 ||
+        step > 1
+    );
+    if (!hasMeaningfulProgress) return;
+
+    const payload = buildDraftPayload();
+    persistDraftToStorage(payload);
+
+    const handleBeforeUnload = () => {
+      persistDraftToStorage(payload);
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
+    };
+  }, [postType, step, category, title, thoughtContent, price, remarks, requirements, images, buildDraftPayload, persistDraftToStorage]);
+
   // Commission Caps by plan:
   // Free: up to 15%
   // Pro: up to 25%
@@ -545,13 +762,39 @@ function PostPageContent() {
     }
 
     if (postType === 'JOB') {
-      if (!jobType) {
-        setError('Please select a Job Type (e.g. Full-time, Part-time, Shift, etc.).');
+      if (!is24Hours && !jobType) {
+        setError('Please select a Job Type (e.g. Full-time, Paid, Unpaid, Internship).');
         return;
       }
-      if (finalImages.length === 0 && !requirements.trim()) {
-        setError('Please either upload 1 photo/flyer or type the job requirements.');
-        return;
+
+      const combinedHours = is24Hours
+        ? '24 Hours'
+        : [jobShift, workingHours.trim()].filter(Boolean).join(' • ');
+
+      if (finalImages.length === 0) {
+        const formattedDeadline = deadline
+          ? new Date(deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : undefined;
+        const posterUri = generatePosterImage({
+          type: 'JOB',
+          category,
+          title: title || suggestedTitle,
+          price: numPrice,
+          pricePeriod: 'month',
+          location: `${selectedArea}, ${city}`,
+          remarks: requirements.trim() || description.trim(),
+          posterName: user.name || 'Verified Employer',
+          posterType: posterRoleType,
+          vacancies: Number(vacancies) || 1,
+          jobType: is24Hours ? '24 Hours' : jobType,
+          workingHours: combinedHours,
+          is24Hours,
+          hasFoodAndShelter,
+          country: currentCountry,
+          deadline: formattedDeadline,
+        });
+        finalImages = [posterUri];
+        isAutoGenerated = true;
       }
     }
 
@@ -570,7 +813,7 @@ function PostPageContent() {
         ? (title.trim() || (thoughtContent.length > 50 ? thoughtContent.slice(0, 50) + '...' : thoughtContent))
         : (title || suggestedTitle);
 
-      const finalCategory = postType === 'THOUGHT' ? 'Community Thought' : category;
+      const finalCategory = postType === 'THOUGHT' ? (category || 'Community Discussion') : category;
 
       const payload = {
         type: postType.toLowerCase(),
@@ -578,7 +821,7 @@ function PostPageContent() {
         title: finalTitle,
         description: thoughtContent || description,
         thoughtContent: postType === 'THOUGHT' ? thoughtContent : undefined,
-        thoughtCategory: postType === 'THOUGHT' ? 'Community Thought' : undefined,
+        thoughtCategory: postType === 'THOUGHT' ? finalCategory : undefined,
         price: postType === 'THOUGHT' ? 0 : numPrice,
         deposit: postType === 'THOUGHT' ? undefined : (deposit ? Number(deposit) : undefined),
         commissionPercent: postType === 'THOUGHT' ? 0 : commissionPercent,
@@ -590,10 +833,18 @@ function PostPageContent() {
         posterType: posterRoleType,
         facilities: postType === 'ROOM' ? selectedFacilities : undefined,
         whoCanRent: postType === 'ROOM' ? whoCanRent : undefined,
-        jobType: postType === 'JOB' ? jobType : undefined,
+        jobType: postType === 'JOB' ? (is24Hours ? '24 Hours' : jobType) : undefined,
         workplaceType: postType === 'JOB' ? workplaceType : undefined,
         vacancies: postType === 'JOB' ? Number(vacancies) : undefined,
-        workingHours: postType === 'JOB' ? workingHours : undefined,
+        workingHours:
+          postType === 'JOB'
+            ? is24Hours
+              ? '24 Hours'
+              : [jobShift, workingHours.trim()].filter(Boolean).join(' • ')
+            : undefined,
+        deadline: postType === 'JOB' && deadline ? deadline : undefined,
+        is24Hours: postType === 'JOB' ? is24Hours : false,
+        hasFoodAndShelter: postType === 'JOB' ? hasFoodAndShelter : false,
         requirements: postType === 'JOB' ? requirements : undefined,
         videoUrl: postType === 'ROOM' && videoUrl.trim() ? videoUrl.trim() : undefined,
         videoPlatform: postType === 'ROOM' && videoUrl.trim() ? getVideoPlatformInfo(videoUrl).platform : undefined,
@@ -613,6 +864,10 @@ function PostPageContent() {
         throw new Error(data.error || 'Failed to submit post');
       }
 
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('roomandjob_post_draft');
+      }
+      setIsDraftResumed(false);
       setSuccessPostId(data.post?.id || 'new');
       setStep(5); // Success step
     } catch (err: any) {
@@ -634,6 +889,25 @@ function PostPageContent() {
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-24 md:pb-8">
         
+        {/* RESUMED DRAFT BANNER */}
+        {isDraftResumed && step < 5 && (
+          <div className="mb-4 p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] flex items-center justify-between gap-3 animate-in fade-in">
+            <div className="flex items-center gap-2 min-w-0">
+              <RotateCcw className="w-4 h-4 text-[#FF8500] shrink-0" />
+              <span className="font-bold truncate">
+                Resumed your saved draft{postType !== 'THOUGHT' ? ` at Step ${step} of 4` : ''}. All progress auto-saves.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="text-[11px] font-bold text-red-600 hover:underline whitespace-nowrap cursor-pointer shrink-0"
+            >
+              Start Fresh
+            </button>
+          </div>
+        )}
+
         {/* DRAFT NOTIFICATION TOAST */}
         {draftToast && (
           <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#1E9E5A] flex items-center gap-2 animate-in fade-in">
@@ -730,6 +1004,32 @@ function PostPageContent() {
             {/* Clean Thought Composer Card */}
             <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
               
+              {/* Thought Category Selector */}
+              <div>
+                <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                  Topic Category <span className="text-red-500">*</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {THOUGHT_CATEGORIES.map((tCat) => {
+                    const isSelected = (category || 'Community Discussion') === tCat;
+                    return (
+                      <button
+                        key={tCat}
+                        type="button"
+                        onClick={() => setCategory(tCat)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#073B70] text-white border-[#073B70] shadow-2xs'
+                            : 'bg-[#F2F5F9] text-[#263445] border-[#DDE3EA] hover:border-[#073B70]'
+                        }`}
+                      >
+                        {tCat}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Topic Title */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
@@ -914,27 +1214,52 @@ function PostPageContent() {
                 )}
               </div>
 
-              {/* Stepper Dots */}
+              {/* Clickable Forward / Backward Stepper Dots */}
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2 pt-2 border-t border-[#F2F5F9]">
                 {[
                   { num: 1, label: 'Category' },
                   { num: 2, label: 'Price' },
                   { num: 3, label: 'Location' },
                   { num: 4, label: 'Details' },
-                ].map((s) => (
-                  <div 
-                    key={s.num} 
-                    className={`text-center py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition ${
-                      step === s.num
-                        ? 'bg-[#073B70] text-white'
-                        : step > s.num
-                        ? 'bg-emerald-50 text-[#1E9E5A]'
-                        : 'bg-[#F2F5F9] text-gray-400'
-                    }`}
-                  >
-                    <span>{s.num}. {s.label}</span>
-                  </div>
-                ))}
+                ].map((s) => {
+                  const canJump =
+                    s.num === step ||
+                    s.num < step ||
+                    s.num <= maxStepReached ||
+                    (s.num === 2 && isStep1Valid);
+                  return (
+                    <button
+                      key={s.num}
+                      type="button"
+                      disabled={!canJump}
+                      onClick={() => {
+                        if (!canJump || s.num === step) return;
+                        if (s.num === 4 && !selectedArea) {
+                          setError('Please select an Area first before jumping to Details.');
+                          goToStep(3);
+                          return;
+                        }
+                        goToStep(s.num);
+                      }}
+                      title={
+                        canJump
+                          ? `Go to Step ${s.num}: ${s.label}`
+                          : `Complete previous steps to unlock Step ${s.num}`
+                      }
+                      className={`text-center py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition ${
+                        step === s.num
+                          ? 'bg-[#073B70] text-white shadow-2xs'
+                          : s.num <= maxStepReached || step > s.num
+                          ? 'bg-emerald-50 text-[#1E9E5A] hover:bg-emerald-100 border border-emerald-200 cursor-pointer'
+                          : canJump
+                          ? 'bg-[#F2F5F9] text-[#073B70] hover:bg-blue-50 cursor-pointer'
+                          : 'bg-[#F2F5F9] text-gray-400 cursor-not-allowed opacity-70'
+                      }`}
+                    >
+                      <span>{s.num}. {s.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1035,7 +1360,7 @@ function PostPageContent() {
                       disabled={!isStep1Valid}
                       onClick={() => {
                         if (!isStep1Valid) return;
-                        setStep(2);
+                        goToStep(2);
                       }}
                       className={`w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition ${
                         isStep1Valid
@@ -1058,12 +1383,62 @@ function PostPageContent() {
               Step 2: Price and Service Charge
             </h2>
 
+            {/* Job Type (Paid Intern / Unpaid Intern / Full-Time) */}
+            {postType === 'JOB' && (
+              <div>
+                <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                  Job Type
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'full_time' as const, label: 'Full-Time' },
+                    { id: 'paid_intern' as const, label: 'Paid Intern' },
+                    { id: 'unpaid_intern' as const, label: 'Unpaid Intern' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setJobPayMode(opt.id);
+                        if (opt.id === 'unpaid_intern') {
+                          setPrice('0');
+                          setCommissionPercent(0);
+                          setJobType('Unpaid Intern');
+                        } else if (opt.id === 'paid_intern') {
+                          if (price === '0') setPrice('');
+                          setJobType('Paid Intern');
+                        } else {
+                          if (price === '0') setPrice('');
+                          setJobType('Full-Time');
+                        }
+                      }}
+                      className={`py-2.5 px-2 sm:px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        jobPayMode === opt.id
+                          ? 'bg-[#073B70] text-white border-[#073B70] shadow-xs'
+                          : 'bg-[#F2F5F9] text-[#263445] border-[#DDE3EA] hover:border-[#073B70]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Rent / Salary */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  {postType === 'ROOM' ? `Monthly Rent (${currencySymbol})` : `Monthly Salary (${currencySymbol})`}{' '}
-                  <span className="text-red-500">*</span>
+                  {postType === 'ROOM'
+                    ? `Monthly Rent (${currencySymbol})`
+                    : jobPayMode === 'unpaid_intern'
+                    ? `Monthly Stipend (${currencySymbol}) — Unpaid Intern (0)`
+                    : jobPayMode === 'paid_intern'
+                    ? `Monthly Stipend (${currencySymbol})`
+                    : `Monthly Salary (${currencySymbol})`}{' '}
+                  {(postType === 'ROOM' || jobPayMode !== 'unpaid_intern') && (
+                    <span className="text-red-500">*</span>
+                  )}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-xs text-gray-400">
@@ -1071,11 +1446,13 @@ function PostPageContent() {
                   </span>
                   <input
                     type="number"
-                    value={price}
+                    min="0"
+                    value={jobPayMode === 'unpaid_intern' ? '0' : price}
+                    disabled={postType === 'JOB' && jobPayMode === 'unpaid_intern'}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="20000"
-                    required
-                    className="w-full pl-12 pr-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] font-bold text-[#073B70] text-base outline-none"
+                    placeholder={jobPayMode === 'paid_intern' ? '10000' : '20000'}
+                    required={postType === 'ROOM' || jobPayMode !== 'unpaid_intern'}
+                    className="w-full pl-12 pr-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] font-bold text-[#073B70] text-base outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -1169,19 +1546,19 @@ function PostPageContent() {
               )}
             </div>
 
-            <div className="pt-4 flex justify-between">
+            <div className="pt-4 flex justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] text-gray-600 font-bold text-xs"
+                onClick={() => goToStep(1)}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
               </button>
               <button
                 type="button"
-                onClick={() => setStep(3)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition"
+                onClick={() => goToStep(3)}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition cursor-pointer"
               >
                 <span>Continue to Location</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1299,11 +1676,11 @@ function PostPageContent() {
               />
             </div>
 
-            <div className="pt-4 flex justify-between">
+            <div className="pt-4 flex justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setStep(postType === 'THOUGHT' ? 1 : 2)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] text-gray-600 font-bold text-xs cursor-pointer"
+                onClick={() => goToStep(postType === 'THOUGHT' ? 1 : 2)}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
@@ -1315,12 +1692,11 @@ function PostPageContent() {
                     setError('Please select an Area from the list.');
                     return;
                   }
-                  setError(null);
-                  setStep(4);
+                  goToStep(4);
                 }}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition"
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition cursor-pointer"
               >
-                <span>Continue to Facilities</span>
+                <span>Continue to Details</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -1543,7 +1919,7 @@ function PostPageContent() {
                 {/* Option A: Upload 1 Photo (Compact, Space-Saving Row) */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#263445]">
-                    Job Flyer or Workplace Photo <span className="text-gray-400 font-normal">(Optional)</span>
+                    Job Flyer / Document Photo <span className="text-gray-400 font-normal">(Optional — auto-generates a Job Opening poster if skipped)</span>
                   </label>
                   {isUploadingPhoto && (
                     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
@@ -1610,7 +1986,7 @@ function PostPageContent() {
                 {/* Option B: Type Job Requirements */}
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-[#263445]">
-                    Job Requirements &amp; Qualifications <span className="text-red-500">*</span>
+                    Job Requirements &amp; Qualifications <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
 
                   {/* Formatting Toolbar Header */}
@@ -1763,43 +2139,140 @@ function PostPageContent() {
             ) : (
               /* Job details */
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                      Job Type <span className="text-red-500">*</span>
+                {/* 24 Hours Duty Checkbox & Khana Basna / Food & Lodge */}
+                <div className="p-3.5 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] space-y-3">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div>
+                      <span className="text-xs font-black text-[#073B70] block">
+                        24 Hours Job / Full-Day Duty
+                      </span>
+                      <span className="text-[11px] text-gray-500 block">
+                        For live-in care, guard, hostel, hotel, or 24-hour roles (hides shift timings)
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={is24Hours}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIs24Hours(checked);
+                        if (checked) {
+                          setJobShift('24 Hours');
+                          setWorkingHours('');
+                          if (['Morning Shift', 'Day Shift', 'Evening Shift', 'Night Shift', 'Evening / Night Shift'].includes(jobType) || !jobType) {
+                            setJobType('24 Hours');
+                          }
+                        } else {
+                          if (jobShift === '24 Hours') setJobShift('');
+                          if (jobType === '24 Hours') {
+                            setJobType('');
+                          }
+                          setHasFoodAndShelter(false);
+                        }
+                      }}
+                      className="w-4 h-4 accent-[#073B70] rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  {is24Hours && (
+                    <label className="flex items-center justify-between gap-3 pt-2.5 border-t border-gray-200 cursor-pointer animate-in fade-in">
+                      <div>
+                        <span className="text-xs font-bold text-[#1E9E5A] block">
+                          {currentCountry === 'Nepal'
+                            ? 'With Khana Basna (Food & Shelter)'
+                            : 'With Food & Lodge'}
+                        </span>
+                        <span className="text-[11px] text-gray-500 block">
+                          {currentCountry === 'Nepal'
+                            ? 'Check if meals and accommodation (Khana Basna) are provided'
+                            : 'Check if meals and lodging/accommodation are provided'}
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={hasFoodAndShelter}
+                        onChange={(e) => setHasFoodAndShelter(e.target.checked)}
+                        className="w-4 h-4 accent-[#1E9E5A] rounded cursor-pointer shrink-0"
+                      />
                     </label>
-                    <select
-                      value={jobType}
-                      required
-                      onChange={(e) => setJobType(e.target.value)}
-                      className={`w-full px-3 py-2.5 rounded-xl border text-xs font-bold outline-none transition cursor-pointer ${
-                        !jobType 
-                          ? 'bg-amber-50/50 border-amber-300 text-gray-500 focus:border-[#073B70]' 
-                          : 'bg-[#F2F5F9] border-[#DDE3EA] text-[#263445] focus:border-[#073B70]'
-                      }`}
-                    >
-                      <option value="" disabled>-- Select Job Type (Compulsory) --</option>
-                      <option value="Full-time">Full-time</option>
-                      <option value="Part-time">Part-time</option>
-                      <option value="Morning Shift">Morning Shift</option>
-                      <option value="Day Shift">Day Shift</option>
-                      <option value="Evening / Night Shift">Evening / Night Shift</option>
-                      <option value="Weekend">Weekend</option>
-                      <option value="Remote">Remote / Work from Home</option>
-                      <option value="Internship">Internship</option>
-                      <option value="Freelance / Contract">Freelance / Contract</option>
-                    </select>
-                  </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                  {/* Job Type */}
+                  {!is24Hours && (
+                    <div>
+                      <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                        Job Type <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={jobType}
+                        required={!is24Hours}
+                        onChange={(e) => setJobType(e.target.value)}
+                        className={`w-full px-3 py-2.5 rounded-xl border text-xs font-bold outline-none transition cursor-pointer ${
+                          !jobType 
+                            ? 'bg-amber-50/50 border-amber-300 text-gray-500 focus:border-[#073B70]' 
+                            : 'bg-[#F2F5F9] border-[#DDE3EA] text-[#263445] focus:border-[#073B70]'
+                        }`}
+                      >
+                        <option value="" disabled>-- Select Job Type (Compulsory) --</option>
+                        <option value="Full-Time">Full-Time</option>
+                        <option value="Paid Intern">Paid Intern</option>
+                        <option value="Unpaid Intern">Unpaid Intern</option>
+                        <option value="Part-time">Part-time</option>
+                        <option value="Remote">Remote / Work from Home</option>
+                        <option value="Freelance / Contract">Freelance / Contract</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Work Shift (Day, Evening, Night, Morning — hidden when 24h is checked) */}
+                  {!is24Hours && (
+                    <div>
+                      <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                        Work Shift <span className="text-gray-400 font-normal">(Optional)</span>
+                      </label>
+                      <select
+                        value={jobShift}
+                        onChange={(e) => setJobShift(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-bold text-[#263445] outline-none cursor-pointer"
+                      >
+                        <option value="">Any / Flexible Shift</option>
+                        <option value="Day Shift">Day Shift</option>
+                        <option value="Morning Shift">Morning Shift</option>
+                        <option value="Evening Shift">Evening Shift</option>
+                        <option value="Night Shift">Night Shift</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Custom Working Hours (Hidden when 24h is checked) */}
+                  {!is24Hours && (
+                    <div>
+                      <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                        Exact Hours <span className="text-gray-400 font-normal">(Optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={workingHours}
+                        onChange={(e) => setWorkingHours(e.target.value)}
+                        placeholder="e.g. 10 AM - 5 PM"
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* Application Deadline */}
                   <div>
                     <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                      Working Hours <span className="text-gray-400 font-normal">(Optional)</span>
+                      Application Deadline <span className="text-gray-400 font-normal">(Optional)</span>
                     </label>
                     <input
-                      type="text"
-                      value={workingHours}
-                      onChange={(e) => setWorkingHours(e.target.value)}
-                      placeholder="e.g. 10 AM - 3 PM"
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                      type="date"
+                      min={new Date().toISOString().split('T')[0]}
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-semibold text-[#263445] outline-none"
                     />
                   </div>
                 </div>
@@ -1872,11 +2345,11 @@ function PostPageContent() {
               </div>
             </div>
 
-            <div className="pt-4 flex justify-between">
+            <div className="pt-4 flex justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setStep(3)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] text-gray-600 font-bold text-xs"
+                onClick={() => goToStep(3)}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
@@ -1885,7 +2358,7 @@ function PostPageContent() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] text-sm font-black shadow-sm transition disabled:opacity-50"
+                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
               >
                 <span>{isSubmitting ? 'Publishing...' : 'Publish Listing'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1919,10 +2392,13 @@ function PostPageContent() {
               <button
                 onClick={() => {
                   setStep(1);
+                  setMaxStepReached(1);
                   setTitle('');
                   setDeposit('');
+                  setImages([]);
+                  setIsDraftResumed(false);
                 }}
-                className="px-6 py-2.5 rounded-xl border border-[#DDE3EA] text-[#263445] font-bold text-xs hover:bg-[#F2F5F9] transition"
+                className="px-6 py-2.5 rounded-xl border border-[#DDE3EA] text-[#263445] font-bold text-xs hover:bg-[#F2F5F9] transition cursor-pointer"
               >
                 Post Another Vacancy
               </button>
@@ -1945,8 +2421,10 @@ function PostPageContent() {
             const upper = type.toUpperCase() as 'ROOM' | 'JOB' | 'THOUGHT';
             setPostType(upper);
             setStep(1);
+            setMaxStepReached(1);
+            setIsDraftResumed(false);
             if (upper === 'THOUGHT') {
-              setCategory('Community Thought');
+              setCategory('Community Discussion');
             } else {
               setCategory('');
             }

@@ -1,8 +1,17 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Home, Briefcase, MessageSquare, X, ChevronRight, Sparkles } from 'lucide-react';
+import { Home, Briefcase, MessageSquare, X, ChevronRight, RotateCcw, Trash2 } from 'lucide-react';
+
+interface SavedDraftPreview {
+  postType: 'ROOM' | 'JOB' | 'THOUGHT';
+  step?: number;
+  category?: string;
+  title?: string;
+  images?: string[];
+  savedAt?: string;
+}
 
 interface PostTypeModalProps {
   isOpen: boolean;
@@ -12,6 +21,24 @@ interface PostTypeModalProps {
 
 export const PostTypeModal: React.FC<PostTypeModalProps> = ({ isOpen, onClose, onSelectType }) => {
   const router = useRouter();
+  const [savedDraft, setSavedDraft] = useState<SavedDraftPreview | null>(null);
+
+  // Load any auto-saved unfinished draft whenever modal opens
+  useEffect(() => {
+    if (isOpen && typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('roomandjob_post_draft');
+        if (raw) {
+          const parsed = JSON.parse(raw) as SavedDraftPreview;
+          if (parsed?.postType && (parsed.step || 1) < 5) {
+            setSavedDraft(parsed);
+            return;
+          }
+        }
+      } catch {}
+      setSavedDraft(null);
+    }
+  }, [isOpen]);
 
   // Close on Escape key
   useEffect(() => {
@@ -76,8 +103,59 @@ export const PostTypeModal: React.FC<PostTypeModalProps> = ({ isOpen, onClose, o
           </button>
         </div>
 
-        {/* 3 Options */}
+        {/* 3 Options + Saved Draft Resume Banner */}
         <div className="p-4 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] space-y-3">
+          {savedDraft && (
+            <div className="p-3.5 rounded-2xl bg-blue-50/90 border border-blue-200 space-y-2.5 animate-in fade-in">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-black text-[#073B70] uppercase tracking-wider">
+                    <RotateCcw className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                    <span>
+                      Saved Draft •{' '}
+                      {savedDraft.postType === 'ROOM'
+                        ? 'Room / Flat'
+                        : savedDraft.postType === 'JOB'
+                        ? 'Job Opening'
+                        : 'Thought'}
+                      {savedDraft.postType !== 'THOUGHT' ? ` (Step ${savedDraft.step || 1}/4)` : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-[#263445] truncate mt-0.5">
+                    {savedDraft.title || savedDraft.category || 'Unfinished post'}
+                    {savedDraft.images && savedDraft.images.length > 0
+                      ? ` • ${savedDraft.images.length} photo${savedDraft.images.length > 1 ? 's' : ''}`
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      localStorage.removeItem('roomandjob_post_draft');
+                    }
+                    setSavedDraft(null);
+                  }}
+                  title="Discard saved draft"
+                  aria-label="Discard saved draft"
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-white transition cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  router.push('/post?resume=1');
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Continue Where You Left Off</span>
+              </button>
+            </div>
+          )}
           
           {/* 1. ROOM / FLAT / SHUTTER */}
           <button

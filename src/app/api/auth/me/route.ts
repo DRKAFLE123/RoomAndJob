@@ -10,19 +10,23 @@ export async function GET() {
     }
 
     try {
-      const user = await prisma.user.findUnique({
+      const user = await (prisma.user as any).findUnique({
         where: { id: session.userId },
         select: {
           id: true,
           phone: true,
+          email: true,
           name: true,
           role: true,
+          posterRole: true,
           plan: true,
           isPhoneVerified: true,
+          isEmailVerified: true,
           isStudentVerified: true,
           college: true,
           rating: true,
           dealsCompleted: true,
+          avatarUrl: true,
           wallet: {
             select: {
               balance: true,

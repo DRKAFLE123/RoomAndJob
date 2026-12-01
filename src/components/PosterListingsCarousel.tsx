@@ -4,7 +4,6 @@ import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Listing } from '@/types';
-import { MOCK_LISTINGS } from '@/data/mockListings';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { 
   ChevronLeft, 
@@ -34,10 +33,10 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
   posterName,
   posterType = 'person',
   posterAvatar,
-  posterRating = 5.0,
+  posterRating = 0,
   dealsCompleted = 0,
   currentListingId,
-  allListings = MOCK_LISTINGS,
+  allListings = [],
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 

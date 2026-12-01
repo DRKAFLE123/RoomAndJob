@@ -51,7 +51,7 @@ import {
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 import { mockSponsoredBanners } from '@/data/sponsoredBanners';
-import { UPGRADE_PACKAGES, INITIAL_UPGRADE_REQUESTS } from '@/data/packages';
+import { UPGRADE_PACKAGES } from '@/data/packages';
 import { UpgradePackageModal } from '@/components/UpgradePackageModal';
 import { Footer } from '@/components/Footer';
 import { 
@@ -87,107 +87,71 @@ export default function PosterDashboardPage() {
   const { user, openAuthModal } = useAuth();
   const [currentCountry, setCurrentCountry] = useState('Nepal');
 
-  // Sample listings posted by this user
-  const [myListings, setMyListings] = useState<PosterListing[]>([
-    {
-      id: '1',
-      title: 'Sunny 2BHK Flat with Balcony near Apex College',
-      type: 'room',
-      category: '2BHK Flat',
-      price: 24000,
-      commissionPercent: 10,
-      commissionRs: 2400,
-      city: 'Kathmandu',
-      area: 'Baneshwor',
-      image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80',
-      status: 'ACTIVE',
-      views: 184,
-      contacts: 14,
-      createdAt: '3 days ago',
-    },
-    {
-      id: '2',
-      title: 'Part-Time Barista / Front Counter Assistant',
-      type: 'job',
-      category: 'Hospitality',
-      price: 18000,
-      commissionPercent: 10,
-      commissionRs: 1800,
-      city: 'Lalitpur',
-      area: 'Jhamsikhel',
-      image: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&auto=format&fit=crop&q=80',
-      status: 'ACTIVE',
-      views: 92,
-      contacts: 8,
-      createdAt: '5 days ago',
-    },
-    {
-      id: '8',
-      title: 'Affordable 1BHK Flat near Koteshwor Chowk',
-      type: 'room',
-      category: '1BHK Flat',
-      price: 15000,
-      commissionPercent: 10,
-      commissionRs: 1500,
-      city: 'Kathmandu',
-      area: 'Koteshwor',
-      image: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80',
-      status: 'ACTIVE',
-      views: 115,
-      contacts: 9,
-      createdAt: '5h ago',
-    },
-    {
-      id: '10',
-      title: 'Furnished 3BHK Flat with Car Parking in Shankhamul',
-      type: 'room',
-      category: '3BHK Flat',
-      price: 32000,
-      commissionPercent: 10,
-      commissionRs: 3200,
-      city: 'Kathmandu',
-      area: 'Shankhamul',
-      image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&auto=format&fit=crop&q=80',
-      status: 'ACTIVE',
-      views: 142,
-      contacts: 16,
-      createdAt: '1h ago',
-    },
-  ]);
+  // Real listings posted by the current logged-in user (no fake sample data)
+  const [myListings, setMyListings] = useState<PosterListing[]>([]);
+  const [isLoadingMyListings, setIsLoadingMyListings] = useState<boolean>(true);
+  const [savedListings] = useState<Array<{ id: string; title: string; area: string; city: string; price: number; image?: string; type: 'room' | 'job' }>>([]);
+  const [pendingHolds] = useState<Array<{ id: string; listingTitle: string; seekerName: string; seekerPhone: string; remainingText: string; feeAmount: number; feePercent: number }>>([]);
 
-  // Seeker Questions & Comments
-  const [inquiries, setInquiries] = useState([
-    {
-      id: 'q1',
-      listingId: '1',
-      listingTitle: 'Sunny 2BHK Flat with Balcony near Apex College',
-      seekerName: 'Suman Thapa',
-      question: 'Is two-wheeler parking covered inside the gate?',
-      time: '15m ago',
-      reply: null as string | null,
-      replyTime: null as string | null,
-    },
-    {
-      id: 'q2',
-      listingId: '2',
-      listingTitle: 'Part-Time Barista / Front Counter Assistant',
-      seekerName: 'Aarati Sharma',
-      question: 'Can morning shifts start at 7:00 AM before college?',
-      time: '45m ago',
-      reply: null as string | null,
-      replyTime: null as string | null,
-    },
-    {
-      id: 'q3',
-      listingId: '1',
-      listingTitle: 'Sunny 2BHK Flat with Balcony near Apex College',
-      seekerName: 'Rohan KC',
-      question: 'Is 24h water supply available even in dry winter months?',
-      time: '2h ago',
-      reply: 'Yes! We have a private deep-boring system + Melamchi line pipeline.',
-      replyTime: '1h ago',
-    },
-  ]);
+  // Seeker Questions & Comments (zero until real questions exist)
+  const [inquiries, setInquiries] = useState<Array<{
+    id: string;
+    listingId: string;
+    listingTitle: string;
+    seekerName: string;
+    question: string;
+    time: string;
+    reply: string | null;
+    replyTime: string | null;
+  }>>([]);
+
+  // Load only real posts belonging to the logged-in user from DB
+  useEffect(() => {
+    async function loadUserPosts() {
+      if (!user) {
+        setMyListings([]);
+        setIsLoadingMyListings(false);
+        return;
+      }
+      try {
+        setIsLoadingMyListings(true);
+        const res = await fetch('/api/posts');
+        const data = await res.json();
+        const rows = Array.isArray(data.posts) ? data.posts : [];
+        const mine = rows.filter((p: any) => {
+          const sameId = user.id && (p.posterId === user.id || p.poster?.id === user.id);
+          const samePhone = user.phone && p.poster?.phone && p.poster.phone === user.phone;
+          const sameEmail = user.email && p.poster?.email && p.poster.email.toLowerCase() === user.email.toLowerCase();
+          return Boolean(sameId || samePhone || sameEmail);
+        });
+
+        const formatted: PosterListing[] = mine.map((p: any) => ({
+          id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
+          title: p.title,
+          type: p.type === 'JOB' ? 'job' : 'room',
+          category: p.category,
+          price: p.price || 0,
+          commissionPercent: p.commissionPercent ?? 0,
+          commissionRs: p.commissionAmount ?? Math.round(((p.price || 0) * (p.commissionPercent ?? 0)) / 100),
+          city: p.district || 'Kathmandu',
+          area: p.area || '',
+          image: Array.isArray(p.images) && p.images[0] ? p.images[0] : '',
+          status: p.status === 'TAKEN' ? 'TAKEN' : 'ACTIVE',
+          views: p.viewsCount ?? 0,
+          contacts: p.contactsCount ?? 0,
+          createdAt: p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Recently',
+          videoUrl: p.videoUrl,
+          videoPlatform: p.videoPlatform,
+        }));
+        setMyListings(formatted);
+      } catch {
+        setMyListings([]);
+      } finally {
+        setIsLoadingMyListings(false);
+      }
+    }
+    loadUserPosts();
+  }, [user]);
 
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState<string>('');
@@ -251,7 +215,7 @@ export default function PosterDashboardPage() {
 
   // Upgrade Packages & Admin Review State
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
-  const [upgradeRequests, setUpgradeRequests] = useState<UpgradeRequest[]>(INITIAL_UPGRADE_REQUESTS);
+  const [upgradeRequests, setUpgradeRequests] = useState<UpgradeRequest[]>([]);
   const [adminFilter, setAdminFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const [upgradeToast, setUpgradeToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [adminNoteInput, setAdminNoteInput] = useState<{ [reqId: string]: string }>({});
@@ -501,7 +465,7 @@ export default function PosterDashboardPage() {
 
   const totalEarnedRs = myListings
     .filter((l) => l.status === 'TAKEN')
-    .reduce((sum, l) => sum + l.commissionRs, 0) + 4000;
+    .reduce((sum, l) => sum + l.commissionRs, 0);
 
   const totalViews = myListings.reduce((sum, l) => sum + l.views, 0);
   const totalContacts = myListings.reduce((sum, l) => sum + l.contacts, 0);
@@ -838,7 +802,29 @@ export default function PosterDashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {myListings.map((listing) => (
+            {isLoadingMyListings ? (
+              <div className="py-10 text-center text-xs text-gray-400">
+                Loading your postings...
+              </div>
+            ) : myListings.length === 0 ? (
+              <div className="py-10 text-center space-y-2.5 bg-[#F8FAFC] rounded-2xl border border-dashed border-[#DDE3EA]">
+                <Home className="w-8 h-8 text-gray-300 mx-auto" />
+                <p className="text-xs font-bold text-[#263445]">
+                  You haven&apos;t posted any rooms, jobs, or thoughts yet.
+                </p>
+                <p className="text-[11px] text-gray-400">
+                  Your fresh account starts at 0. Create your first post to reach seekers directly.
+                </p>
+                <Link
+                  href="/post"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-xs font-bold transition"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>+ Post Now</span>
+                </Link>
+              </div>
+            ) : (
+              myListings.map((listing) => (
               <div
                 key={listing.id}
                 className={`p-4 rounded-2xl border transition flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 ${
@@ -849,13 +835,16 @@ export default function PosterDashboardPage() {
               >
                 {/* Thumbnail & Title */}
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden relative flex-shrink-0 bg-gray-100 border border-gray-200">
-                    <Image
-                      src={listing.image}
-                      alt={listing.title}
-                      fill
-                      className="object-cover"
-                    />
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden relative flex-shrink-0 bg-gray-100 border border-gray-200 flex items-center justify-center">
+                    {listing.image ? (
+                      <img
+                        src={listing.image}
+                        alt={listing.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      listing.type === 'job' ? <Briefcase className="w-6 h-6 text-gray-400" /> : <Home className="w-6 h-6 text-gray-400" />
+                    )}
                     {listing.status === 'TAKEN' && (
                       <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
                         <span className="text-[10px] font-black uppercase text-white bg-red-600 px-1.5 py-0.5 rounded">
@@ -956,7 +945,8 @@ export default function PosterDashboardPage() {
                 </div>
 
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 
@@ -967,7 +957,7 @@ export default function PosterDashboardPage() {
               <div className="flex items-center gap-2">
                 <Bookmark className="w-5 h-5 text-[#FF8500]" />
                 <h2 className="text-base sm:text-lg font-black text-[#263445]">
-                  Saved Rooms &amp; Jobs (Bookmarks)
+                  Saved Rooms &amp; Jobs ({savedListings.length})
                 </h2>
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -978,65 +968,36 @@ export default function PosterDashboardPage() {
               href="/"
               className="text-xs font-bold text-[#073B70] hover:text-[#FF8500] transition flex items-center gap-1"
             >
-              <span>Explore More Listings &rarr;</span>
+              <span>Explore Listings &rarr;</span>
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-[#F8FAFC] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-gray-200 overflow-hidden relative shrink-0">
-                  <Image
-                    src="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=400&auto=format&fit=crop&q=80"
-                    alt="Saved Room"
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-bold text-[#263445] truncate block">
-                    Sunny 2BHK Flat with Balcony near Apex
-                  </span>
-                  <span className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3 h-3 text-[#FF8500]" /> Baneshwor, Kathmandu • NPR 24,000/mo
-                  </span>
-                </div>
-              </div>
-              <Link
-                href="/listing/1"
-                className="px-3 py-1.5 text-xs font-bold text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shrink-0"
-              >
-                View
-              </Link>
+          {savedListings.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-400">
+              No saved listings yet. Tap the bookmark icon on any card in the Live Feed to save it here.
             </div>
-
-            <div className="p-4 rounded-2xl border border-[#DDE3EA] bg-[#F8FAFC] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-gray-200 overflow-hidden relative shrink-0">
-                  <Image
-                    src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400&auto=format&fit=crop&q=80"
-                    alt="Saved Job"
-                    fill
-                    className="object-cover"
-                  />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {savedListings.map((item) => (
+                <div key={item.id} className="p-4 rounded-2xl border border-[#DDE3EA] bg-[#F8FAFC] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-[#263445] truncate block">{item.title}</span>
+                      <span className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3 text-[#FF8500]" /> {item.area}, {item.city} • NPR {item.price.toLocaleString()}/mo
+                      </span>
+                    </div>
+                  </div>
+                  <Link
+                    href={`/listing/${item.id}`}
+                    className="px-3 py-1.5 text-xs font-bold text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shrink-0"
+                  >
+                    View
+                  </Link>
                 </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-bold text-[#263445] truncate block">
-                    Part-Time Barista / Front Counter Assistant
-                  </span>
-                  <span className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
-                    <Briefcase className="w-3 h-3 text-[#073B70]" /> Jhamsikhel, Lalitpur • NPR 18,000/mo
-                  </span>
-                </div>
-              </div>
-              <Link
-                href="/listing/2"
-                className="px-3 py-1.5 text-xs font-bold text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shrink-0"
-              >
-                View
-              </Link>
+              ))}
             </div>
-          </div>
+          )}
         </div>
 
         {/* 3. PAYMENTS & HOLDS (48–72h WINDOW) SECTION */}
@@ -1054,8 +1015,7 @@ export default function PosterDashboardPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-1 rounded-xl self-start sm:self-auto">
-              <span className="text-xs font-bold text-blue-800">1 Deal in Inspection</span>
-              <span className="text-xs font-black text-[#073B70]">NPR 2,400</span>
+              <span className="text-xs font-bold text-blue-800">{pendingHolds.length} Deals in Inspection</span>
             </div>
           </div>
 
@@ -1067,38 +1027,24 @@ export default function PosterDashboardPage() {
             </div>
           </div>
 
-          {/* Active Hold Deal Item */}
-          <div className="p-4 rounded-2xl border border-blue-200 bg-[#F8FAFC] space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div>
-                <span className="font-extrabold text-[#073B70] block">
-                  Sunny 2BHK Flat with Balcony near Apex College
-                </span>
-                <span className="text-gray-500 text-[11px]">
-                  Seeker: <strong>Aayush Shrestha</strong> • Phone: +977 9812345678
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-amber-600" />
-                  <span>38h remaining in inspection window</span>
-                </span>
-              </div>
+          {pendingHolds.length === 0 ? (
+            <div className="py-6 text-center text-xs text-gray-400">
+              No pending holds or inspections right now.
             </div>
-
-            <div className="pt-2 border-t border-[#DDE3EA] flex items-center justify-between text-xs">
-              <span className="text-gray-600">
-                Direct Service Fee Due: <strong className="text-[#FF8500]">NPR 2,400 (10%)</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => alert('Marked as confirmed! Once the 48–72h window passes without dispute, this service charge is logged into your lifetime confirmed earnings.')}
-                className="px-3.5 py-1.5 rounded-xl bg-[#073B70] hover:bg-[#062f59] text-white text-xs font-bold transition shadow-xs"
-              >
-                Confirm Inspection Complete
-              </button>
-            </div>
-          </div>
+          ) : (
+            pendingHolds.map((hold) => (
+              <div key={hold.id} className="p-4 rounded-2xl border border-blue-200 bg-[#F8FAFC] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-extrabold text-[#073B70] block">{hold.listingTitle}</span>
+                    <span className="text-gray-500 text-[11px]">
+                      Seeker: <strong>{hold.seekerName}</strong> • Phone: {hold.seekerPhone}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
 
         {/* 4. SEEKER QUESTIONS & COMMENTS SECTION */}
@@ -1123,7 +1069,12 @@ export default function PosterDashboardPage() {
 
           {/* Inquiries List */}
           <div className="space-y-3">
-            {inquiries.map((inq) => (
+            {inquiries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-gray-400">
+                No questions or comments on your listings yet.
+              </div>
+            ) : (
+              inquiries.map((inq) => (
               <div 
                 key={inq.id}
                 className={`p-4 rounded-2xl border transition space-y-3 ${
@@ -1225,11 +1176,14 @@ export default function PosterDashboardPage() {
                 )}
 
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 
-        {/* 5. ADMIN MONETIZATION: SPONSORED AD PARTNERS & ADVERTISING DIRECTORY */}
+        {/* 5. ADMIN MONETIZATION & UPGRADE APPROVALS (Admins Only) */}
+        {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+          <>
         <div id="admin-partners" className="bg-white border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xs space-y-5 scroll-mt-20">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-gray-100">
@@ -1715,6 +1669,8 @@ export default function PosterDashboardPage() {
             )}
           </div>
         </div>
+          </>
+        )}
 
         {/* UPGRADE PACKAGES MODAL */}
         <UpgradePackageModal

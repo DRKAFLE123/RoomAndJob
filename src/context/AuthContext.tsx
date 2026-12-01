@@ -5,11 +5,13 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 export interface AuthUser {
   id: string;
   phone: string;
+  email?: string | null;
   name?: string | null;
   role: string;
-  posterRole?: 'person' | 'agency';
+  posterRole?: 'person' | 'agency' | null;
   plan: 'FREE' | 'PRO' | 'BUSINESS';
   isPhoneVerified: boolean;
+  isEmailVerified?: boolean;
   isStudentVerified: boolean;
   isBadgeVerified?: boolean;
   college?: string | null;
@@ -22,15 +24,37 @@ export interface AuthUser {
   };
 }
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+}
+
 interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthModalOpen: boolean;
   openAuthModal: (redirectAfterLogin?: string) => void;
   closeAuthModal: () => void;
+  loginWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  registerSendOtp: (payload: RegisterPayload) => Promise<{ success: boolean; sentViaSmtp?: boolean; devCode?: string; error?: string }>;
+  registerVerifyOtp: (payload: Omit<RegisterPayload, 'confirmPassword'> & { code: string }) => Promise<{ success: boolean; error?: string }>;
   sendOtp: (phone: string) => Promise<{ success: boolean; otpCode?: string; isExistingUser?: boolean; userName?: string; error?: string }>;
-  verifyOtp: (phone: string, code: string, name?: string, posterRole?: 'person' | 'agency', college?: string, isFirebaseVerified?: boolean, avatarUrl?: string) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
+  verifyOtp: (
+    phone: string,
+    code: string,
+    name?: string,
+    posterRole?: 'person' | 'agency',
+    college?: string,
+    isFirebaseVerified?: boolean,
+    avatarUrl?: string,
+    email?: string,
+    googleId?: string
+  ) => Promise<{ success: boolean; isExistingUser?: boolean; error?: string }>;
   loginWithGoogleUser: (user: AuthUser) => void;
+  savePosterRole: (posterRole: 'person' | 'agency') => Promise<void>;
   updateUser: (data: Partial<AuthUser>) => void;
   logout: () => Promise<void>;
   pendingRedirect?: string;
@@ -43,6 +67,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [pendingRedirect, setPendingRedirect] = useState<string | undefined>(undefined);
+
+  const hydrateAndSetUser = (rawUser: AuthUser) => {
+    const savedRole = typeof window !== 'undefined'
+      ? (localStorage.getItem(`roomandjob_role_${rawUser.id}`) || localStorage.getItem(`roomandjob_role_${rawUser.phone}`))
+      : null;
+    const savedPlan = typeof window !== 'undefined'
+      ? (localStorage.getItem(`roomandjob_plan_${rawUser.id}`) || localStorage.getItem(`roomandjob_plan_${rawUser.phone}`))
+      : null;
+    const savedBadge = typeof window !== 'undefined'
+      ? (localStorage.getItem(`roomandjob_badge_${rawUser.id}`) || localStorage.getItem(`roomandjob_badge_${rawUser.phone}`)) === 'true'
+      : false;
+
+    const isVerifiedBadgeActive = Boolean(
+      savedBadge ||
+      rawUser.plan === 'BUSINESS' ||
+      savedPlan === 'BUSINESS' ||
+      rawUser.isBadgeVerified
+    );
+
+    // Leave posterRole null/undefined if user hasn't picked one yet (asked on first post)
+    const resolvedPosterRole =
+      (rawUser.posterRole as 'person' | 'agency' | null | undefined) ||
+      (savedRole as 'person' | 'agency' | null) ||
+      (rawUser.role === 'AGENCY' ? 'agency' : null);
+
+    const finalUser: AuthUser = {
+      ...rawUser,
+      plan: (savedPlan as any) || rawUser.plan || 'FREE',
+      isBadgeVerified: isVerifiedBadgeActive,
+      posterRole: resolvedPosterRole,
+    };
+
+    setUser(finalUser);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('roomandjob_current_user', JSON.stringify(finalUser));
+    }
+    return finalUser;
+  };
 
   // Check current session on mount (cookies + client storage fallback)
   useEffect(() => {
@@ -65,34 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         if (activeUser) {
-          const savedRole = typeof window !== 'undefined'
-            ? (localStorage.getItem(`roomandjob_role_${activeUser.id}`) || localStorage.getItem(`roomandjob_role_${activeUser.phone}`))
-            : null;
-          const savedPlan = typeof window !== 'undefined'
-            ? (localStorage.getItem(`roomandjob_plan_${activeUser.id}`) || localStorage.getItem(`roomandjob_plan_${activeUser.phone}`))
-            : null;
-          const savedBadge = typeof window !== 'undefined'
-            ? (localStorage.getItem(`roomandjob_badge_${activeUser.id}`) || localStorage.getItem(`roomandjob_badge_${activeUser.phone}`)) === 'true'
-            : false;
-
-          const isVerifiedBadgeActive = Boolean(
-            savedBadge || 
-            activeUser.plan === 'BUSINESS' || 
-            savedPlan === 'BUSINESS' ||
-            activeUser.isBadgeVerified
-          );
-
-          const finalUser: AuthUser = {
-            ...activeUser,
-            plan: (savedPlan as any) || activeUser.plan || 'FREE',
-            isBadgeVerified: isVerifiedBadgeActive,
-            posterRole: (savedRole as 'person' | 'agency') || activeUser.posterRole || (activeUser.role === 'AGENCY' ? 'agency' : 'person'),
-          };
-
-          setUser(finalUser);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('roomandjob_current_user', JSON.stringify(finalUser));
-          }
+          hydrateAndSetUser(activeUser);
         }
       } catch (err) {
         console.error('Failed to load user session', err);
@@ -112,6 +147,71 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthModalOpen(false);
   };
 
+  const loginWithEmail = async (email: string, password: string) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Login failed' };
+      }
+      if (data.user) {
+        hydrateAndSetUser(data.user);
+      }
+      setIsAuthModalOpen(false);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error during login' };
+    }
+  };
+
+  const registerSendOtp = async (payload: RegisterPayload) => {
+    try {
+      const res = await fetch('/api/auth/register/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Could not send Gmail verification code' };
+      }
+      return {
+        success: true,
+        sentViaSmtp: Boolean(data.sentViaSmtp),
+        devCode: data.devCode,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error sending verification code' };
+    }
+  };
+
+  const registerVerifyOtp = async (
+    payload: Omit<RegisterPayload, 'confirmPassword'> & { code: string }
+  ) => {
+    try {
+      const res = await fetch('/api/auth/register/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Verification failed' };
+      }
+      if (data.user) {
+        hydrateAndSetUser(data.user);
+      }
+      setIsAuthModalOpen(false);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error verifying code' };
+    }
+  };
+
   const sendOtp = async (phone: string) => {
     try {
       const res = await fetch('/api/auth/send-otp', {
@@ -124,7 +224,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: data.error || 'Failed to send OTP' };
       }
 
-      // Check client-side registered users registry as well
       let isExistingUser = Boolean(data.isExistingUser);
       let userName = data.userName;
 
@@ -138,8 +237,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (e) {}
       }
 
-      return { 
-        success: true, 
+      return {
+        success: true,
         otpCode: data.otpCode,
         isExistingUser,
         userName,
@@ -150,27 +249,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyOtp = async (
-    phone: string, 
-    code: string, 
-    name?: string, 
-    posterRole?: 'person' | 'agency', 
+    phone: string,
+    code: string,
+    name?: string,
+    posterRole?: 'person' | 'agency',
     college?: string,
     isFirebaseVerified?: boolean,
-    avatarUrl?: string
+    avatarUrl?: string,
+    email?: string,
+    googleId?: string
   ) => {
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, name, college, isFirebaseVerified, avatarUrl }),
+        body: JSON.stringify({ phone, code, name, college, isFirebaseVerified, avatarUrl, email, googleId }),
       });
       const data = await res.json();
       if (!res.ok) {
         return { success: false, error: data.error || 'Failed to verify code' };
       }
 
-      // Manage local multi-account persistence:
-      // "If already logged in with same number open same account, otherwise register"
       let usersDb: Record<string, AuthUser> = {};
       let isExisting = false;
       if (typeof window !== 'undefined') {
@@ -181,28 +280,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       let accountUser: AuthUser;
       if (usersDb[phone]) {
-        // Existing registered account: Open same account with all historic attributes
         isExisting = true;
         accountUser = {
           ...usersDb[phone],
           ...data.user,
-          // Preserve name and role if existing
           name: usersDb[phone].name || data.user?.name || name,
-          posterRole: usersDb[phone].posterRole || (usersDb[phone].role === 'AGENCY' ? 'agency' : 'person'),
-          role: usersDb[phone].role || (usersDb[phone].posterRole === 'agency' ? 'AGENCY' : 'USER'),
-          plan: usersDb[phone].plan || 'FREE',
+          posterRole: data.user?.posterRole || usersDb[phone].posterRole || posterRole || null,
+          role: data.user?.role || usersDb[phone].role || 'USER',
+          plan: data.user?.plan || usersDb[phone].plan || 'FREE',
           isBadgeVerified: Boolean(usersDb[phone].isBadgeVerified),
         };
       } else {
-        // Brand new registration
         isExisting = false;
-        const assignedRole = posterRole || 'person';
         accountUser = {
           ...data.user,
           name: name?.trim() || data.user?.name || `User ${phone.slice(-4)}`,
-          posterRole: assignedRole,
-          role: assignedRole === 'agency' ? 'AGENCY' : 'USER',
-          plan: 'FREE',
+          posterRole: data.user?.posterRole ?? posterRole ?? null,
+          role: data.user?.role || 'USER',
+          plan: data.user?.plan || 'FREE',
           isPhoneVerified: true,
           isBadgeVerified: false,
           rating: 5.0,
@@ -211,15 +306,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (typeof window !== 'undefined') {
-        // Save to users registry
         usersDb[phone] = accountUser;
         localStorage.setItem('roomandjob_users_db', JSON.stringify(usersDb));
-        localStorage.setItem('roomandjob_current_user', JSON.stringify(accountUser));
-        localStorage.setItem(`roomandjob_role_${accountUser.id}`, accountUser.posterRole || 'person');
-        localStorage.setItem(`roomandjob_role_${phone}`, accountUser.posterRole || 'person');
       }
 
-      setUser(accountUser);
+      hydrateAndSetUser(accountUser);
       setIsAuthModalOpen(false);
       return { success: true, isExistingUser: isExisting };
     } catch (err: any) {
@@ -248,15 +339,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem(`roomandjob_badge_${updated.id}`, String(data.isBadgeVerified));
         localStorage.setItem(`roomandjob_badge_${updated.phone}`, String(data.isBadgeVerified));
       }
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('roomandjob_current_user', JSON.stringify(updated));
+      }
       return updated;
     });
   };
 
-  const loginWithGoogleUser = (googleUser: AuthUser) => {
-    setUser(googleUser);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('roomandjob_user', JSON.stringify(googleUser));
+  const savePosterRole = async (posterRole: 'person' | 'agency') => {
+    updateUser({ posterRole });
+    try {
+      await fetch('/api/auth/role', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ posterRole }),
+      });
+    } catch (err) {
+      console.warn('[Save Poster Role Warning]', err);
     }
+  };
+
+  const loginWithGoogleUser = (googleUser: AuthUser) => {
+    hydrateAndSetUser(googleUser);
   };
 
   const logout = async () => {
@@ -267,7 +371,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('roomandjob_current_user');
-      // Keep roomandjob_remembered_phone so remembered number remains intact for fast re-login
     }
     setUser(null);
   };
@@ -280,9 +383,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthModalOpen,
         openAuthModal,
         closeAuthModal,
+        loginWithEmail,
+        registerSendOtp,
+        registerVerifyOtp,
         sendOtp,
         verifyOtp,
         loginWithGoogleUser,
+        savePosterRole,
         updateUser,
         logout,
         pendingRedirect,

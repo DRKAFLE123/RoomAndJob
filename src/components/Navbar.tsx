@@ -32,7 +32,8 @@ import {
   Zap,
   MessageSquare,
   Bell,
-  AlertCircle
+  AlertCircle,
+  Search
 } from 'lucide-react';
 import { UpgradePackageModal } from './UpgradePackageModal';
 import { PostTypeModal } from './PostTypeModal';
@@ -62,6 +63,7 @@ interface NavbarProps {
   hideBottomNav?: boolean;
   isSearchActive?: boolean;
   isSearchMode?: boolean;
+  onOpenSearch?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -72,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   hideBottomNav = false,
   isSearchActive = false,
   isSearchMode = false,
+  onOpenSearch,
 }) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -86,26 +89,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
   const [isPostTypeModalOpen, setIsPostTypeModalOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState<Array<{ id: string; title: string; message: string; time: string; type: 'unavailable' | 'info'; link?: string }>>([
-    {
-      id: 'notif-1',
-      title: 'Saved Property Alert',
-      message: 'A 2BHK Flat in Koteshwor you saved has been marked as TAKEN / Rented out.',
-      time: '1h ago',
-      type: 'unavailable',
-      link: '/?tab=room'
-    }
-  ]);
+  const [unreadNotifications, setUnreadNotifications] = useState<Array<{ id: string; title: string; message: string; time: string; type: 'unavailable' | 'info'; link?: string }>>([]);
 
   // Profile Settings Form State
   const [editName, setEditName] = useState(user?.name || '');
   const [editAvatarUrl, setEditAvatarUrl] = useState(user?.avatarUrl || '');
   const [profileSuccessMsg, setProfileSuccessMsg] = useState<string | null>(null);
 
-  // Sync state if user loads later
+  // Sync state if user loads later or logs out
   React.useEffect(() => {
-    if (user?.name && !editName) setEditName(user.name);
-    if (user?.avatarUrl && !editAvatarUrl) setEditAvatarUrl(user.avatarUrl);
+    if (!user) {
+      setIsNotificationsOpen(false);
+      setIsProfileOpen(false);
+      return;
+    }
+    if (user.name && !editName) setEditName(user.name);
+    if (user.avatarUrl && !editAvatarUrl) setEditAvatarUrl(user.avatarUrl);
   }, [user]);
 
   // Facebook-Style Scroll Auto-Hide System:
@@ -174,23 +173,41 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
             
-            {/* 1. LEFT: Brand Logo */}
-            <Link 
-              href="/" 
-              onClick={() => {
-                if (pathname === '/') {
-                  onSelectTab('all');
-                }
-              }}
-              className="flex-shrink-0"
-            >
-              <div className="hidden sm:block">
-                <Logo size="md" />
-              </div>
-              <div className="sm:hidden">
-                <Logo size="sm" />
-              </div>
-            </Link>
+            {/* 1. LEFT: Brand Logo + Compact Search Trigger Icon */}
+            <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0">
+              <Link 
+                href="/" 
+                onClick={() => {
+                  if (pathname === '/') {
+                    onSelectTab('all');
+                  }
+                }}
+                className="flex-shrink-0"
+              >
+                <div className="hidden sm:block">
+                  <Logo size="md" />
+                </div>
+                <div className="sm:hidden">
+                  <Logo size="sm" />
+                </div>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenSearch) {
+                    onOpenSearch();
+                  } else {
+                    router.push('/?search=1');
+                  }
+                }}
+                title="Search rooms, flats, jobs or areas"
+                aria-label="Search"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#F2F5F9] hover:bg-[#DDE3EA]/70 border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            </div>
 
             {/* 2. CENTER: Switch Bar Navigation (Desktop only, perfectly centered) */}
             <div className="hidden md:flex flex-1 justify-center">
@@ -239,7 +256,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* 3. RIGHT: Utility Cluster (Country Selector + Post CTA + Profile Menu) */}
-            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
               
               {/* Compact Country Selector (Real Flag + Code only, Full names in dropdown) */}
               <div className="relative">
@@ -268,13 +285,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {isCountryOpen && (
                   <>
                     <div 
-                      className="fixed inset-0 z-10" 
+                      className="fixed inset-0 z-40" 
                       onClick={() => setIsCountryOpen(false)}
                     />
-                    <div className="absolute left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-0 sm:right-auto mt-2 w-64 max-w-[calc(100vw-32px)] bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
-                      {/* Visual caret pointing to trigger button (centered on mobile under button, left on desktop) */}
+                    <div className="fixed inset-x-3 top-[60px] max-h-[calc(100dvh-76px)] overflow-y-auto sm:overflow-visible sm:inset-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 sm:w-64 bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] py-2 z-50 animate-in fade-in zoom-in-95">
+                      {/* Visual caret pointing to trigger button (desktop popover) */}
                       <div className="hidden sm:block absolute -top-1.5 left-5 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
-                      <div className="sm:hidden absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-t border-l border-[#DDE3EA] rotate-45 pointer-events-none" />
                       
                       <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1 border-b border-gray-100 pb-2 mb-1">
                         <Globe className="w-3 h-3 text-[#073B70]" />
@@ -323,83 +339,85 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>Post &amp; Earn</span>
               </button>
 
-              {/* Notification Bell (Saved Property & Status Updates) */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                  title="Notifications & Saved Property Alerts"
-                  className="relative p-2 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] border border-transparent hover:border-[#DDE3EA] transition flex items-center justify-center cursor-pointer"
-                >
-                  <Bell className="w-4 h-4" />
-                  {unreadNotifications.length > 0 && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 animate-pulse ring-2 ring-white" />
-                  )}
-                </button>
+              {/* Notification Bell (Saved Property & Status Updates — logged-in users only) */}
+              {user && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+                    title="Notifications & Saved Property Alerts"
+                    className="relative p-2 rounded-xl text-[#073B70] hover:bg-[#F2F5F9] border border-transparent hover:border-[#DDE3EA] transition flex items-center justify-center cursor-pointer"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {unreadNotifications.length > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 animate-pulse ring-2 ring-white" />
+                    )}
+                  </button>
 
-                {isNotificationsOpen && (
-                  <>
-                    <div 
-                      className="fixed inset-0 z-10" 
-                      onClick={() => setIsNotificationsOpen(false)} 
-                    />
-                    <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-50 animate-in fade-in zoom-in-95 space-y-2">
-                      <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                        <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
-                          <Bell className="w-3.5 h-3.5 text-[#FF8500]" />
-                          <span>Notifications</span>
-                        </span>
-                        {unreadNotifications.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setUnreadNotifications([])}
-                            className="text-[10px] text-gray-400 hover:text-gray-600 font-bold cursor-pointer"
-                          >
-                            Mark all read
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5 max-h-72 overflow-y-auto">
-                        {unreadNotifications.length === 0 ? (
-                          <div className="py-6 text-center text-xs text-gray-400">
-                            No new notifications
-                          </div>
-                        ) : (
-                          unreadNotifications.map((n) => (
-                            <div 
-                              key={n.id}
-                              className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/60 hover:bg-amber-50 transition text-left space-y-1"
+                  {isNotificationsOpen && (
+                    <>
+                      <div 
+                        className="fixed inset-0 z-40" 
+                        onClick={() => setIsNotificationsOpen(false)} 
+                      />
+                      <div className="fixed inset-x-3 top-[60px] max-h-[calc(100dvh-76px)] sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-white rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-50 animate-in fade-in zoom-in-95 space-y-2">
+                        <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                          <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
+                            <Bell className="w-3.5 h-3.5 text-[#FF8500]" />
+                            <span>Notifications</span>
+                          </span>
+                          {unreadNotifications.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setUnreadNotifications([])}
+                              className="text-[10px] text-gray-400 hover:text-gray-600 font-bold cursor-pointer"
                             >
-                              <div className="flex items-start gap-2">
-                                <span className="p-1 rounded-md bg-amber-100 text-amber-700 shrink-0 mt-0.5">
-                                  <AlertCircle className="w-3.5 h-3.5" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center justify-between gap-1">
-                                    <h5 className="text-xs font-bold text-amber-950 truncate">{n.title}</h5>
-                                    <span className="text-[10px] text-gray-400 whitespace-nowrap">{n.time}</span>
+                              Mark all read
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                          {unreadNotifications.length === 0 ? (
+                            <div className="py-6 text-center text-xs text-gray-400">
+                              No new notifications
+                            </div>
+                          ) : (
+                            unreadNotifications.map((n) => (
+                              <div 
+                                key={n.id}
+                                className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/60 hover:bg-amber-50 transition text-left space-y-1"
+                              >
+                                <div className="flex items-start gap-2">
+                                  <span className="p-1 rounded-md bg-amber-100 text-amber-700 shrink-0 mt-0.5">
+                                    <AlertCircle className="w-3.5 h-3.5" />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <h5 className="text-xs font-bold text-amber-950 truncate">{n.title}</h5>
+                                      <span className="text-[10px] text-gray-400 whitespace-nowrap">{n.time}</span>
+                                    </div>
+                                    <p className="text-[11px] text-amber-800 leading-snug mt-0.5">{n.message}</p>
+                                    {n.link && (
+                                      <Link
+                                        href={n.link}
+                                        onClick={() => setIsNotificationsOpen(false)}
+                                        className="inline-block mt-1 text-[11px] font-bold text-[#073B70] hover:underline"
+                                      >
+                                        Explore similar available listings →
+                                      </Link>
+                                    )}
                                   </div>
-                                  <p className="text-[11px] text-amber-800 leading-snug mt-0.5">{n.message}</p>
-                                  {n.link && (
-                                    <Link
-                                      href={n.link}
-                                      onClick={() => setIsNotificationsOpen(false)}
-                                      className="inline-block mt-1 text-[11px] font-bold text-[#073B70] hover:underline"
-                                    >
-                                      Explore similar available listings →
-                                    </Link>
-                                  )}
                                 </div>
                               </div>
-                            </div>
-                          ))
-                        )}
+                            ))
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </>
-                )}
-              </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* User Profile / Dashboard Menu */}
               {user ? (
@@ -425,10 +443,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {isProfileOpen && (
                     <>
                       <div 
-                        className="fixed inset-0 z-10" 
+                        className="fixed inset-0 z-40" 
                         onClick={() => setIsProfileOpen(false)}
                       />
-                      <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-20px)] bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-20 space-y-2 animate-in fade-in zoom-in-95">
+                      <div className="fixed inset-x-3 top-[60px] max-h-[calc(100dvh-76px)] overflow-y-auto sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-72 sm:max-h-[82vh] bg-[#FFFFFF] rounded-2xl shadow-2xl border border-[#DDE3EA] p-3 z-50 space-y-2 animate-in fade-in zoom-in-95">
                         
                         {/* Profile Header Card */}
                         <div className="px-3 py-2.5 bg-[#F2F5F9] rounded-xl border border-[#DDE3EA]/70">
@@ -564,7 +582,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               <span>Earnings</span>
                             </span>
                             <span className="text-xs font-black text-[#FF8500]">
-                              NPR {user.wallet?.balance ? user.wallet.balance.toLocaleString() : '5,800'}
+                              NPR {(user.wallet?.balance ?? 0).toLocaleString()}
                             </span>
                           </Link>
 
@@ -678,7 +696,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <button
                   onClick={() => openAuthModal()}
-                  className="px-3 py-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-xs font-bold text-[#073B70] hover:bg-[#F2F5F9] transition"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-xs font-bold text-[#073B70] hover:bg-[#F2F5F9] transition whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Log In
                 </button>
@@ -691,90 +709,111 @@ export const Navbar: React.FC<NavbarProps> = ({
       </header>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      {!hideBottomNav && !pathname?.startsWith('/listing/') && (
-        <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-2 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg transition-transform duration-300 ease-in-out ${
-          shouldShowNavbar ? 'translate-y-0' : 'translate-y-full pointer-events-none'
-        }`}>
-          <div className="flex items-center justify-around max-w-md mx-auto">
-            
-            {/* 1. Home */}
-            <button
-              onClick={() => {
-                if (pathname !== '/') router.push('/');
-                onSelectTab('all');
-              }}
-              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
-                pathname === '/' && activeTab === 'all'
-                  ? 'text-[#073B70]'
-                  : 'text-gray-500 hover:text-[#073B70]'
-              }`}
-            >
-              <Home className="w-5 h-5 text-[#073B70]" />
-              <span>Home</span>
-            </button>
+      {!hideBottomNav && !pathname?.startsWith('/listing/') && (() => {
+        const isFeedPage =
+          !pathname?.startsWith('/dashboard') &&
+          !pathname?.startsWith('/post') &&
+          !pathname?.startsWith('/partners') &&
+          !pathname?.startsWith('/wallet') &&
+          !pathname?.startsWith('/super-admin') &&
+          !pathname?.startsWith('/privacy') &&
+          !pathname?.startsWith('/terms') &&
+          !pathname?.startsWith('/listing/');
 
-            {/* 2. Room */}
-            <button
-              onClick={() => {
-                if (pathname !== '/') router.push('/');
-                onSelectTab('room');
-              }}
-              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
-                pathname === '/' && activeTab === 'room'
-                  ? 'text-[#073B70]'
-                  : 'text-gray-500 hover:text-[#073B70]'
-              }`}
-            >
-              <Building2 className="w-5 h-5 text-[#073B70]" />
-              <span>Room</span>
-            </button>
+        const isHomeActive = isFeedPage && activeTab === 'all';
+        const isRoomActive = isFeedPage && activeTab === 'room';
+        const isJobActive = isFeedPage && activeTab === 'job';
+        const isThoughtActive = isFeedPage && activeTab === 'thought';
 
-            {/* 3. Elevated Post & Earn Circle (Center) */}
-            <button
-              onClick={handlePostClick}
-              className="flex flex-col items-center -mt-5 group"
-            >
-              <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#FF5500] group-active:scale-90 text-white flex items-center justify-center shadow-md border-3 border-white transition transform">
-                <PlusCircle className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-[10px] font-black text-[#FF7A00] mt-0.5">Post</span>
-            </button>
+        return (
+          <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDE3EA] px-1.5 py-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-lg transition-transform duration-300 ease-in-out ${
+            shouldShowNavbar ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+          }`}>
+            <div className="flex items-center justify-around max-w-md mx-auto gap-1">
+              
+              {/* 1. Home */}
+              <button
+                onClick={() => {
+                  if (!isFeedPage) router.push('/');
+                  onSelectTab('all');
+                }}
+                aria-current={isHomeActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
+                  isHomeActive
+                    ? 'text-[#052A50] font-black'
+                    : 'text-gray-400 hover:text-[#073B70] font-medium'
+                }`}
+              >
+                <Home className={`w-5 h-5 ${isHomeActive ? 'text-[#052A50] stroke-[2.5]' : 'text-gray-400'}`} />
+                <span>Home</span>
+              </button>
 
-            {/* 4. Jobs */}
-            <button
-              onClick={() => {
-                if (pathname !== '/') router.push('/');
-                onSelectTab('job');
-              }}
-              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
-                pathname === '/' && activeTab === 'job'
-                  ? 'text-[#073B70]'
-                  : 'text-gray-500 hover:text-[#073B70]'
-              }`}
-            >
-              <Briefcase className="w-5 h-5 text-[#073B70]" />
-              <span>Jobs</span>
-            </button>
+              {/* 2. Room */}
+              <button
+                onClick={() => {
+                  if (!isFeedPage) router.push('/');
+                  onSelectTab('room');
+                }}
+                aria-current={isRoomActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
+                  isRoomActive
+                    ? 'text-[#052A50] font-black'
+                    : 'text-gray-400 hover:text-[#073B70] font-medium'
+                }`}
+              >
+                <Building2 className={`w-5 h-5 ${isRoomActive ? 'text-[#052A50] stroke-[2.5]' : 'text-gray-400'}`} />
+                <span>Room</span>
+              </button>
 
-            {/* 5. Community Thoughts */}
-            <button
-              onClick={() => {
-                if (pathname !== '/') router.push('/');
-                onSelectTab('thought');
-              }}
-              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold cursor-pointer transition ${
-                pathname === '/' && activeTab === 'thought'
-                  ? 'text-[#1E9E5A]'
-                  : 'text-gray-500 hover:text-[#1E9E5A]'
-              }`}
-            >
-              <MessageSquare className="w-5 h-5 text-[#1E9E5A]" />
-              <span>Thoughts</span>
-            </button>
+              {/* 3. Elevated Post & Earn Circle (Center) */}
+              <button
+                onClick={handlePostClick}
+                className="flex flex-col items-center -mt-5 group cursor-pointer shrink-0"
+              >
+                <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#FF5500] group-active:scale-90 text-white flex items-center justify-center shadow-md border-3 border-white transition transform">
+                  <PlusCircle className="w-6 h-6 text-white" />
+                </div>
+                <span className="text-[10px] font-black text-[#D96A00] mt-0.5">Post</span>
+              </button>
 
-          </div>
-        </nav>
-      )}
+              {/* 4. Jobs */}
+              <button
+                onClick={() => {
+                  if (!isFeedPage) router.push('/');
+                  onSelectTab('job');
+                }}
+                aria-current={isJobActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
+                  isJobActive
+                    ? 'text-[#052A50] font-black'
+                    : 'text-gray-400 hover:text-[#073B70] font-medium'
+                }`}
+              >
+                <Briefcase className={`w-5 h-5 ${isJobActive ? 'text-[#052A50] stroke-[2.5]' : 'text-gray-400'}`} />
+                <span>Jobs</span>
+              </button>
+
+              {/* 5. Community Thoughts */}
+              <button
+                onClick={() => {
+                  if (!isFeedPage) router.push('/');
+                  onSelectTab('thought');
+                }}
+                aria-current={isThoughtActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
+                  isThoughtActive
+                    ? 'text-[#167A45] font-black'
+                    : 'text-gray-400 hover:text-[#1E9E5A] font-medium'
+                }`}
+              >
+                <MessageSquare className={`w-5 h-5 ${isThoughtActive ? 'text-[#167A45] stroke-[2.5]' : 'text-gray-400'}`} />
+                <span>Thoughts</span>
+              </button>
+
+            </div>
+          </nav>
+        );
+      })()}
 
       {/* =========================================================================
           PROFILE SETTINGS MODAL (Change Name, Profile Picture, 1-Mobile Locked)

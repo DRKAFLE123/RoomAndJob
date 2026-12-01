@@ -17,7 +17,9 @@ import {
   Sparkles, 
   MessageSquare,
   Bookmark,
-  Check
+  Check,
+  Sofa,
+  Home
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { formatCompactTime } from '@/components/ListingCard';
@@ -25,28 +27,21 @@ import { getListingDetailUrl } from '@/utils/seoUrl';
 
 interface ThoughtCardProps {
   thought: Listing;
+  fullBleedMobile?: boolean;
 }
 
-export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
+export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobile = false }) => {
   const { user, openAuthModal } = useAuth();
 
   const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(thought.likesCount || 0);
+  const [likesCount, setLikesCount] = useState(thought.likesCount ?? 0);
   const [isSaved, setIsSaved] = useState(false);
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [imgRatio, setImgRatio] = useState<number | null>(null);
 
   const [comments, setComments] = useState<ListingComment[]>(
-    thought.comments && thought.comments.length > 0
-      ? thought.comments
-      : [
-          {
-            id: `c_${thought.id}_1`,
-            author: 'Rohan KC',
-            text: 'Very helpful question! Hope nearby locals share more insights.',
-            createdAt: '1h ago',
-          },
-        ]
+    thought.comments && thought.comments.length > 0 ? thought.comments : []
   );
 
   const handleLike = () => {
@@ -137,6 +132,16 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
           bg: 'bg-emerald-50 text-[#1E9E5A] border-emerald-300',
           icon: <ShieldCheck className="w-3.5 h-3.5 text-[#1E9E5A]" />,
         };
+      case 'Selling Furniture':
+        return {
+          bg: 'bg-orange-50 text-[#B45309] border-orange-200',
+          icon: <Sofa className="w-3.5 h-3.5 text-[#D96A00]" />,
+        };
+      case 'Selling Furnished Room':
+        return {
+          bg: 'bg-teal-50 text-teal-900 border-teal-200',
+          icon: <Home className="w-3.5 h-3.5 text-teal-700" />,
+        };
       default:
         return {
           bg: 'bg-indigo-50 text-indigo-900 border-indigo-200',
@@ -149,7 +154,13 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
 
   return (
     <>
-      <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] hover:border-[#073B70]/30 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative group">
+      <div
+        className={`bg-[#FFFFFF] hover:border-[#073B70]/30 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative group ${
+          fullBleedMobile
+            ? '-mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA]'
+            : 'rounded-2xl sm:rounded-3xl border border-[#DDE3EA]'
+        }`}
+      >
         
         {/* Floating Toast Notification */}
         {toastMsg && (
@@ -159,10 +170,10 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
           </div>
         )}
 
-        <div className="p-4 sm:p-5 space-y-3.5">
+        <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-3.5">
           {/* 1. AUTHOR & POST INFO HEADER */}
-          <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2.5 sm:pb-3">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
               <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#073B70] to-[#1E9E5A] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
                 {thought.posterAvatar ? (
                   <img
@@ -210,13 +221,13 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
                 </div>
 
                 {/* Subtitle: Location & Time */}
-                <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5">
-                  <span className="flex items-center gap-0.5 font-medium text-gray-600">
-                    <MapPin className="w-3 h-3 text-[#FF8500]" />
-                    {thought.area}, {thought.city}
+                <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5 min-w-0">
+                  <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate">
+                    <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
+                    <span className="truncate">{thought.area}, {thought.city}</span>
                   </span>
-                  <span>•</span>
-                  <span className="text-gray-400 font-medium">
+                  <span className="shrink-0">•</span>
+                  <span className="text-gray-400 font-medium shrink-0">
                     {formatCompactTime(thought.createdAt)}
                   </span>
                 </div>
@@ -224,7 +235,7 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
             </div>
 
             {/* Category Pill Tag */}
-            <div className={`px-2.5 py-1 rounded-xl text-xs font-bold border flex items-center gap-1.5 shrink-0 ${catTheme.bg}`}>
+            <div className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center gap-1 sm:gap-1.5 shrink-0 ${catTheme.bg}`}>
               {catTheme.icon}
               <span>{thought.category}</span>
             </div>
@@ -242,27 +253,52 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought }) => {
           </div>
 
           {/* 3. OPTIONAL MEDIA OR ACCENT CALLOUT */}
-          {thought.images && thought.images.length > 0 ? (
-            <div className="relative w-full h-44 sm:h-52 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200">
-              <img
-                src={thought.images[0]}
-                alt={thought.title}
-                className="w-full h-full object-cover group-hover:scale-102 transition duration-300"
-              />
-            </div>
-          ) : (
-            <div className="p-3 bg-gradient-to-r from-blue-50/50 via-slate-50 to-indigo-50/40 rounded-2xl border border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-              <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 rounded-full bg-[#1E9E5A] animate-pulse"></span>
-                <span>Open Community Chautari Discussion</span>
+          {thought.images && thought.images.length > 0 ? (() => {
+            const isExtreme = imgRatio !== null && (imgRatio < 0.68 || imgRatio > 2.4);
+            return (
+              <div
+                className={`relative -mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden bg-[#F2F5F9] border-y sm:border border-gray-200 flex items-center justify-center ${
+                  isExtreme ? 'h-[320px] sm:h-[400px]' : ''
+                }`}
+              >
+                {isExtreme && (
+                  <img
+                    src={thought.images[0]}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none select-none"
+                  />
+                )}
+                <img
+                  src={thought.images[0]}
+                  alt={thought.title}
+                  onLoad={(e) => {
+                    const el = e.currentTarget;
+                    if (el.naturalWidth && el.naturalHeight) {
+                      setImgRatio(el.naturalWidth / el.naturalHeight);
+                    }
+                  }}
+                  className={
+                    isExtreme
+                      ? 'relative z-[1] w-full h-full object-contain p-0.5'
+                      : 'relative z-[1] w-full h-auto max-h-[380px] sm:max-h-[460px] object-cover group-hover:scale-[1.01] transition duration-300 block'
+                  }
+                />
+              </div>
+            );
+          })() : (
+            <div className="p-2.5 sm:p-3 bg-gradient-to-r from-blue-50/50 via-slate-50 to-indigo-50/40 rounded-xl sm:rounded-2xl border border-gray-100 flex items-center justify-between gap-2 text-[11px] text-gray-500">
+              <span className="flex items-center gap-1.5 font-medium truncate">
+                <span className="w-2 h-2 rounded-full bg-[#1E9E5A] animate-pulse shrink-0"></span>
+                <span className="truncate">Open Community Chautari Discussion</span>
               </span>
-              <span className="font-bold text-[#073B70]">Free Peer Interaction</span>
+              <span className="font-bold text-[#073B70] shrink-0">Free Peer Chat</span>
             </div>
           )}
         </div>
 
         {/* 4. CARD FOOTER: SOCIAL ACTIONS */}
-        <div className="px-4 py-3 bg-[#F8FAFC] border-t border-gray-100 flex items-center justify-between gap-2">
+        <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-[#F8FAFC] border-t border-gray-100 flex items-center justify-between gap-2">
           {/* Left Actions: Like & Comments */}
           <div className="flex items-center gap-3">
             {/* Like Button */}

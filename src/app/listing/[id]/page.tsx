@@ -13,6 +13,7 @@ import { MOCK_LISTINGS } from '@/data/mockListings';
 import { useAuth } from '@/context/AuthContext';
 import { Listing, ReviewItem, ListingComment } from '@/types';
 import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
+import { generatePosterImage } from '@/lib/generatePosterImage';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -62,12 +63,35 @@ export default function ListingDetailPage() {
   const rawId = (params?.id as string) || '';
   const listingId = useMemo(() => parseListingIdFromSlug(rawId), [rawId]);
 
-  // Initial listing state (mock or null)
+  // Initial listing state (loads real post from DB API; no fake fallback listing)
   const initialListing = useMemo(() => {
     return MOCK_LISTINGS.find((l) => l.id === listingId) || null;
   }, [listingId]);
 
-  const [listing, setListing] = useState<Listing>(initialListing || MOCK_LISTINGS[0]);
+  const emptyListingShell: Listing = useMemo(
+    () => ({
+      id: listingId,
+      type: 'room',
+      title: '',
+      category: '',
+      price: 0,
+      commissionAmount: 0,
+      commissionPercent: 0,
+      city: '',
+      area: '',
+      images: [],
+      posterName: '',
+      posterRole: 'Local Resident',
+      posterRating: 0,
+      dealsCompleted: 0,
+      createdAt: '',
+      likesCount: 0,
+      commentsCount: 0,
+    }),
+    [listingId]
+  );
+
+  const [listing, setListing] = useState<Listing>(initialListing || emptyListingShell);
   const [isLoadingPost, setIsLoadingPost] = useState(!initialListing);
 
   // Sync document title and upgrade bare /listing/1 URL to rich SEO slug
@@ -95,32 +119,83 @@ export default function ListingDetailPage() {
         const data = await res.json();
         if (data.post) {
           const p = data.post;
+          const listingType = p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room';
+          const hasImages = Array.isArray(p.images) && p.images.length > 0;
+          const resolvedPosterType =
+            p.posterType || p.poster?.posterRole || (p.poster?.role === 'AGENCY' ? 'agency' : 'person');
+          const resolvedImages = hasImages
+            ? p.images
+            : listingType === 'job'
+            ? [
+                generatePosterImage({
+                  type: 'JOB',
+                  category: p.category,
+                  title: p.title,
+                  price: p.price,
+                  pricePeriod: p.pricePeriod || 'month',
+                  location: `${p.area}, ${p.district || 'Kathmandu'}`,
+                  remarks: p.description || '',
+                  posterName: p.poster?.name || 'Verified Employer',
+                  posterType: resolvedPosterType,
+                  vacancies: p.vacancies || 1,
+                  jobType: p.jobType,
+                  workingHours: p.workingHours,
+                  is24Hours: Boolean(p.is24Hours),
+                  hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
+                  country: p.country || 'Nepal',
+                  deadline: p.deadline
+                    ? new Date(p.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                    : undefined,
+                }),
+              ]
+            : listingType === 'room'
+            ? [
+                generatePosterImage({
+                  type: 'ROOM',
+                  category: p.category,
+                  title: p.title,
+                  price: p.price,
+                  pricePeriod: p.pricePeriod || 'month',
+                  location: `${p.area}, ${p.district || 'Kathmandu'}`,
+                  remarks: p.description || '',
+                  posterName: p.poster?.name || 'Verified Owner',
+                  posterType: resolvedPosterType,
+                  country: p.country || 'Nepal',
+                }),
+              ]
+            : [];
+
           const formatted: Listing = {
             id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
-            type: p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room',
+            type: listingType,
             title: p.title,
             category: p.category,
             price: p.price,
             pricePeriod: p.pricePeriod || 'month',
-            commissionAmount: p.commissionAmount || Math.round(p.price * 0.15),
-            commissionPercent: p.commissionPercent || 15,
+            commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
+            commissionPercent: p.commissionPercent ?? 0,
             country: p.country || 'Nepal',
             city: p.district || 'Kathmandu',
             area: p.area,
             landmark: p.landmark,
-            images: p.images && p.images.length > 0 ? p.images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80'],
+            images: resolvedImages,
             posterId: p.poster?.id || p.posterId,
             posterName: p.poster?.name || 'Verified User',
             posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
-            posterType: p.posterType || (p.poster?.role === 'AGENCY' ? 'agency' : 'person'),
+            posterType: resolvedPosterType,
             posterPhone: p.poster?.phone || '',
             isStudentVerified: p.poster?.isStudentVerified,
             isPhoneVerified: p.poster?.isPhoneVerified ?? true,
-            posterRating: p.poster?.rating || 5.0,
-            dealsCompleted: p.poster?.dealsCompleted || 0,
-            createdAt: 'Recently',
+            posterRating: p.poster?.rating ?? 0,
+            dealsCompleted: p.poster?.dealsCompleted ?? 0,
+            createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : 'Recently',
             facilities: p.facilities || [],
             jobType: p.jobType,
+            workingHours: p.workingHours,
+            vacancies: p.vacancies,
+            deadline: p.deadline,
+            is24Hours: Boolean(p.is24Hours),
+            hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
             requirements: p.requirements,
             whoCanRent: p.whoCanRent,
             videoUrl: p.videoUrl,
@@ -128,16 +203,16 @@ export default function ListingDetailPage() {
             remarks: p.remarks,
             thoughtContent: p.thoughtContent,
             thoughtCategory: p.thoughtCategory,
-            hasAutoGeneratedPoster: p.hasAutoGeneratedPoster,
-            likesCount: p.likesCount || 1,
-            commentsCount: p.commentsCount || 0,
-            savesCount: p.savesCount || 1,
+            hasAutoGeneratedPoster: p.hasAutoGeneratedPoster || !hasImages,
+            likesCount: p.likesCount ?? 0,
+            commentsCount: p.commentsCount ?? 0,
+            savesCount: p.savesCount ?? 0,
             isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
             status: p.status || 'ACTIVE'
           };
           setListing(formatted);
           setLikesCount(formatted.likesCount);
-          setSavesCount(formatted.savesCount || 1);
+          setSavesCount(formatted.savesCount ?? 0);
         }
       } catch (err) {
         console.warn('Failed to load dynamic post', err);
@@ -159,46 +234,96 @@ export default function ListingDetailPage() {
         const res = await fetch('/api/posts');
         const data = await res.json();
         if (data.posts && data.posts.length > 0) {
-          const formatted: Listing[] = data.posts.map((p: any) => ({
-            id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
-            type: p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room',
-            title: p.title,
-            category: p.category,
-            price: p.price,
-            pricePeriod: p.pricePeriod || 'month',
-            commissionAmount: p.commissionAmount || Math.round(p.price * 0.15),
-            commissionPercent: p.commissionPercent || 15,
-            country: p.country || 'Nepal',
-            city: p.district || 'Kathmandu',
-            area: p.area,
-            landmark: p.landmark,
-            images: p.images && p.images.length > 0 ? p.images : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80'],
-            posterId: p.poster?.id || p.posterId,
-            posterName: p.poster?.name || 'Verified User',
-            posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
-            posterType: p.posterType || (p.poster?.role === 'AGENCY' ? 'agency' : 'person'),
-            posterPhone: p.poster?.phone || '',
-            isStudentVerified: p.poster?.isStudentVerified,
-            isPhoneVerified: p.poster?.isPhoneVerified ?? true,
-            posterRating: p.poster?.rating || 5.0,
-            dealsCompleted: p.poster?.dealsCompleted || 0,
-            createdAt: 'Recently',
-            facilities: p.facilities || [],
-            jobType: p.jobType,
-            requirements: p.requirements,
-            whoCanRent: p.whoCanRent,
-            videoUrl: p.videoUrl,
-            videoPlatform: p.videoPlatform,
-            remarks: p.remarks,
-            thoughtContent: p.thoughtContent || p.description,
-            thoughtCategory: p.thoughtCategory || p.category,
-            hasAutoGeneratedPoster: p.hasAutoGeneratedPoster,
-            likesCount: p.likesCount || 1,
-            commentsCount: p.commentsCount || 0,
-            savesCount: p.savesCount || 1,
-            isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
-            status: p.status || 'ACTIVE'
-          }));
+          const formatted: Listing[] = data.posts.map((p: any) => {
+            const listingType = p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room';
+            const hasImages = Array.isArray(p.images) && p.images.length > 0;
+            const resolvedPosterType =
+              p.posterType || p.poster?.posterRole || (p.poster?.role === 'AGENCY' ? 'agency' : 'person');
+            const resolvedImages = hasImages
+              ? p.images
+              : listingType === 'job'
+              ? [
+                  generatePosterImage({
+                    type: 'JOB',
+                    category: p.category,
+                    title: p.title,
+                    price: p.price,
+                    pricePeriod: p.pricePeriod || 'month',
+                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
+                    remarks: p.description || '',
+                    posterName: p.poster?.name || 'Verified Employer',
+                    posterType: resolvedPosterType,
+                    vacancies: p.vacancies || 1,
+                    jobType: p.jobType,
+                    workingHours: p.workingHours,
+                    is24Hours: Boolean(p.is24Hours),
+                    hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
+                    country: p.country || 'Nepal',
+                  }),
+                ]
+              : listingType === 'room'
+              ? [
+                  generatePosterImage({
+                    type: 'ROOM',
+                    category: p.category,
+                    title: p.title,
+                    price: p.price,
+                    pricePeriod: p.pricePeriod || 'month',
+                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
+                    remarks: p.description || '',
+                    posterName: p.poster?.name || 'Verified Owner',
+                    posterType: resolvedPosterType,
+                    country: p.country || 'Nepal',
+                  }),
+                ]
+              : [];
+
+            return {
+              id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
+              type: listingType,
+              title: p.title,
+              category: p.category,
+              price: p.price,
+              pricePeriod: p.pricePeriod || 'month',
+              commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
+              commissionPercent: p.commissionPercent ?? 0,
+              country: p.country || 'Nepal',
+              city: p.district || 'Kathmandu',
+              area: p.area,
+              landmark: p.landmark,
+              images: resolvedImages,
+              posterId: p.poster?.id || p.posterId,
+              posterName: p.poster?.name || 'Verified User',
+              posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
+              posterType: resolvedPosterType,
+              posterPhone: p.poster?.phone || '',
+              isStudentVerified: p.poster?.isStudentVerified,
+              isPhoneVerified: p.poster?.isPhoneVerified ?? true,
+              posterRating: p.poster?.rating ?? 0,
+              dealsCompleted: p.poster?.dealsCompleted ?? 0,
+              createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : 'Recently',
+              facilities: p.facilities || [],
+              jobType: p.jobType,
+              workingHours: p.workingHours,
+              vacancies: p.vacancies,
+              deadline: p.deadline,
+              is24Hours: Boolean(p.is24Hours),
+              hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
+              requirements: p.requirements,
+              whoCanRent: p.whoCanRent,
+              videoUrl: p.videoUrl,
+              videoPlatform: p.videoPlatform,
+              remarks: p.remarks,
+              thoughtContent: p.thoughtContent || p.description,
+              thoughtCategory: p.thoughtCategory || p.category,
+              hasAutoGeneratedPoster: p.hasAutoGeneratedPoster || !hasImages,
+              likesCount: p.likesCount ?? 0,
+              commentsCount: p.commentsCount ?? 0,
+              savesCount: p.savesCount ?? 0,
+              isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
+              status: p.status || 'ACTIVE'
+            };
+          });
           setAllDbListings(formatted);
         }
       } catch (err) {
@@ -237,10 +362,9 @@ export default function ListingDetailPage() {
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(listing.likesCount);
+  const [likesCount, setLikesCount] = useState(listing.likesCount ?? 0);
   const [isSaved, setIsSaved] = useState(false);
-  const initialSaves = listing.savesCount ?? (Math.max(1, Math.floor(listing.likesCount * 0.6) + (parseInt(listing.id.slice(-2), 16) || 2) % 7));
-  const [savesCount, setSavesCount] = useState<number>(initialSaves);
+  const [savesCount, setSavesCount] = useState<number>(listing.savesCount ?? 0);
   const [showContact, setShowContact] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
 
@@ -270,34 +394,11 @@ export default function ListingDetailPage() {
     }
   };
 
-  // Public Marketplace Q&A (Comments Modal) State
+  // Public Marketplace Q&A (Comments Modal) State (no auto-comments)
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
-  const [qaList, setQaList] = useState<ListingComment[]>([
-    {
-      id: 'q1',
-      author: 'Rohan KC',
-      text: listing.type === 'room' ? 'Is the water supply available 24 hours including winter?' : 'Are shift timings flexible for students?',
-      createdAt: '3 hours ago',
-      reply: {
-        text: listing.type === 'room' ? 'Yes! Dedicated deep boring system + Melamchi pipeline line twice a week. No shortage.' : 'Yes! Morning or evening shift can be scheduled around your classes.',
-        createdAt: '2 hours ago',
-        repliedBy: listing.posterName,
-        posterType: listing.posterType || 'person',
-      }
-    },
-    {
-      id: 'q2',
-      author: 'Priya Sharma',
-      text: listing.type === 'room' ? 'Can two female college students share this flat together?' : 'Is prior barista experience mandatory or is training provided?',
-      createdAt: '1 hour ago',
-      reply: {
-        text: listing.type === 'room' ? 'Yes, female students or working women are welcome. Clean environment with quiet atmosphere.' : 'Paid hands-on training is provided for the first week, freshers are welcome.',
-        createdAt: '45 mins ago',
-        repliedBy: listing.posterName,
-        posterType: listing.posterType || 'person',
-      }
-    }
-  ]);
+  const [qaList, setQaList] = useState<ListingComment[]>(
+    listing.comments && listing.comments.length > 0 ? listing.comments : []
+  );
 
   const handleAddComment = (text: string) => {
     const newComment: ListingComment = {
@@ -328,19 +429,9 @@ export default function ListingDetailPage() {
     );
   };
 
-  // Ratings & Reviews State
+  // Ratings & Reviews State (no auto-reviews)
   const [reviews, setReviews] = useState<ReviewItem[]>(
-    listing.reviews && listing.reviews.length > 0
-      ? listing.reviews
-      : [
-          {
-            id: 'r_default',
-            author: 'Bipin Adhikari',
-            rating: 5,
-            comment: 'Very polite poster and accurately described property. Smooth deal!',
-            createdAt: '2 days ago',
-          },
-        ]
+    listing.reviews && listing.reviews.length > 0 ? listing.reviews : []
   );
   const [userRating, setUserRating] = useState<number>(5);
   const [hoverRating, setHoverRating] = useState<number>(0);
@@ -349,10 +440,10 @@ export default function ListingDetailPage() {
 
   // Dynamic Average Rating
   const averageRating = useMemo(() => {
-    if (reviews.length === 0) return listing.posterRating || 5.0;
+    if (reviews.length === 0) return listing.dealsCompleted > 0 && listing.posterRating > 0 ? listing.posterRating : 0;
     const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
     return Number((sum / reviews.length).toFixed(1));
-  }, [reviews, listing.posterRating]);
+  }, [reviews, listing.posterRating, listing.dealsCompleted]);
 
   // Report Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -470,6 +561,44 @@ export default function ListingDetailPage() {
     );
   };
 
+  if (isLoadingPost && !listing.title) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
+        <Navbar
+          currentCountry={listingCountry}
+          onSelectCountry={() => {}}
+          activeTab="all"
+          onSelectTab={() => {}}
+          hideBottomNav={true}
+        />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="w-8 h-8 border-3 border-[#073B70] border-t-transparent rounded-full animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!listing.title) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
+        <Navbar
+          currentCountry={listingCountry}
+          onSelectCountry={() => {}}
+          activeTab="all"
+          onSelectTab={() => {}}
+          hideBottomNav={true}
+        />
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
+          <h2 className="text-lg font-black text-[#073B70]">Listing not found</h2>
+          <p className="text-xs text-gray-500">This post may have been removed or is no longer available.</p>
+          <Link href="/" className="px-4 py-2 rounded-xl bg-[#073B70] text-white text-xs font-bold">
+            Back to Live Feed
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F2F5F9]">
       <Navbar
@@ -507,30 +636,36 @@ export default function ListingDetailPage() {
           <div className="lg:col-span-2 space-y-6">
 
             {/* Photo Gallery with watermark badge */}
-            <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs">
+            <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] overflow-hidden shadow-xs">
               <div 
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                className="relative w-full h-80 sm:h-96 bg-[#F2F5F9] select-none group"
+                className="relative w-full min-h-[220px] sm:min-h-[280px] max-h-[55vh] sm:max-h-[70vh] bg-[#F2F5F9] select-none group flex items-center justify-center overflow-hidden"
               >
-                <Image
+                {(listing.images[activePhotoIndex] || listing.images[0]) &&
+                  !(listing.images[activePhotoIndex] || listing.images[0]).startsWith('data:image/svg+xml') && (
+                    <img
+                      src={listing.images[activePhotoIndex] || listing.images[0]}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+                    />
+                  )}
+                <img
                   src={listing.images[activePhotoIndex] || listing.images[0]}
                   alt={listing.title}
-                  fill
-                  priority
-                  unoptimized={Boolean((listing.images[activePhotoIndex] || listing.images[0])?.startsWith('data:'))}
-                  className="object-cover transition-all duration-300"
+                  className="relative z-[1] w-full h-auto max-h-[55vh] sm:max-h-[70vh] object-contain transition-all duration-300 block"
                 />
 
-                {/* Watermark Logo */}
-                <div className="absolute bottom-4 right-4 bg-black/40 backdrop-blur-md px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
+                {/* Watermark Logo (desktop/tablet so mobile counter pill stays uncluttered) */}
+                <div className="hidden sm:block absolute bottom-4 right-4 z-[2] bg-black/40 backdrop-blur-md px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
                   Room<span className="text-[#FF8500]">And</span>Job.com Verified
                 </div>
 
                 {/* Photo Counter Pill (Left) */}
                 {listing.images.length > 1 && (
-                  <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white text-xs font-bold pointer-events-none">
+                  <div className="absolute bottom-2.5 sm:bottom-4 left-2.5 sm:left-4 z-[2] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white text-[11px] sm:text-xs font-bold pointer-events-none">
                     {activePhotoIndex + 1} / {listing.images.length}
                   </div>
                 )}
@@ -566,9 +701,9 @@ export default function ListingDetailPage() {
                 )}
 
                 {/* Category Pill */}
-                <div className="absolute top-4 left-4">
-                  <span className="inline-flex items-center gap-1.5 bg-[#073B70]/90 backdrop-blur-xs text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs">
-                    {listing.type === 'thought' ? <MessageSquare className="w-3.5 h-3.5 text-amber-300" /> : listing.type === 'room' ? <Home className="w-3.5 h-3.5" /> : <Briefcase className="w-3.5 h-3.5" />}
+                <div className="absolute top-2.5 sm:top-4 left-2.5 sm:left-4 z-[2]">
+                  <span className="inline-flex items-center gap-1 sm:gap-1.5 bg-[#073B70]/90 backdrop-blur-xs text-white text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl shadow-xs">
+                    {listing.type === 'thought' ? <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" /> : listing.type === 'room' ? <Home className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <Briefcase className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
                     <span>{listing.thoughtCategory || listing.category}</span>
                   </span>
                 </div>
@@ -579,17 +714,18 @@ export default function ListingDetailPage() {
                     href={listing.videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute top-4 right-4 z-10 px-3 py-1.5 rounded-xl bg-black/80 hover:bg-black text-white text-xs font-black backdrop-blur-md border border-white/20 flex items-center gap-1.5 shadow-md transition active:scale-95 cursor-pointer"
+                    className="absolute top-2.5 sm:top-4 right-2.5 sm:right-4 z-10 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-black/80 hover:bg-black text-white text-[10px] sm:text-xs font-black backdrop-blur-md border border-white/20 flex items-center gap-1 sm:gap-1.5 shadow-md transition active:scale-95 cursor-pointer"
                   >
                     <Play className="w-3 h-3 fill-white text-white shrink-0" />
-                    <span>Watch Video ({getVideoPlatformInfo(listing.videoUrl).platformName})</span>
+                    <span className="sm:hidden">Video</span>
+                    <span className="hidden sm:inline">Watch Video ({getVideoPlatformInfo(listing.videoUrl).platformName})</span>
                   </a>
                 )}
               </div>
 
               {/* Gallery Thumbnails */}
               {listing.images.length > 1 && (
-                <div className="p-3 flex gap-2 overflow-x-auto border-t border-[#F2F5F9]">
+                <div className="p-2.5 sm:p-3 flex gap-2 overflow-x-auto scrollbar-none border-t border-[#F2F5F9]">
                   {listing.images.map((img, idx) => (
                     <button
                       key={idx}
@@ -656,13 +792,13 @@ export default function ListingDetailPage() {
             )}
 
             {/* Title & Core Details Card */}
-            <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] p-6 sm:p-8 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-4">
+            <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] p-4 sm:p-8 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs font-bold text-[#FF8500] uppercase tracking-wider">
                   {listing.type === 'thought' ? '💬 Community Thought (Chautari)' : `Verified ${listing.type === 'room' ? 'Room' : 'Job'} Listing`}
                 </span>
                 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
                   <button 
                     onClick={handleLike}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
@@ -738,7 +874,7 @@ export default function ListingDetailPage() {
               </div>
 
               {/* Price Banner / Post Interaction Type */}
-              <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-between">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs text-gray-500 block">
                     {listing.type === 'thought' ? 'Post Model' : listing.type === 'room' ? 'Monthly Rent' : 'Monthly Salary'}
@@ -746,6 +882,10 @@ export default function ListingDetailPage() {
                   <div className="text-2xl font-black text-[#073B70]">
                     {listing.type === 'thought' ? (
                       <span className="text-lg sm:text-xl font-black text-[#073B70]">Free Community Post</span>
+                    ) : listing.type === 'job' && listing.price === 0 ? (
+                      <span className="text-lg sm:text-xl font-black text-[#073B70]">
+                        {/intern/i.test(listing.jobType || '') ? 'Unpaid Intern' : 'Unpaid'}
+                      </span>
                     ) : (
                       <>
                         {formatPrice(listing.price, listing.city)}
@@ -839,17 +979,45 @@ export default function ListingDetailPage() {
               )}
 
               {/* Who can rent / Job details */}
-              <div className="grid grid-cols-2 gap-4 pt-2 border-t border-[#F2F5F9] text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2 border-t border-[#F2F5F9] text-xs">
                 {listing.whoCanRent && (
                   <div>
                     <span className="text-gray-400 block mb-0.5">Suitable For:</span>
                     <span className="font-bold text-[#073B70]">{listing.whoCanRent}</span>
                   </div>
                 )}
-                {listing.jobType && (
+                {(listing.is24Hours || listing.jobType) && (
                   <div>
-                    <span className="text-gray-400 block mb-0.5">Employment Type:</span>
-                    <span className="font-bold text-[#073B70]">{listing.jobType}</span>
+                    <span className="text-gray-400 block mb-0.5">Duty / Employment Type:</span>
+                    <span className="font-bold text-[#073B70]">
+                      {listing.is24Hours ? '24 Hours Duty' : listing.jobType}
+                    </span>
+                  </div>
+                )}
+                {!listing.is24Hours && listing.workingHours && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Shift / Working Hours:</span>
+                    <span className="font-bold text-[#073B70]">{listing.workingHours}</span>
+                  </div>
+                )}
+                {listing.hasFoodAndShelter && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Meals &amp; Stay:</span>
+                    <span className="font-bold text-[#1E9E5A]">
+                      {listing.country === 'Nepal' ? 'Khana Basna Included' : 'Food & Lodge Included'}
+                    </span>
+                  </div>
+                )}
+                {listing.deadline && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Application Deadline:</span>
+                    <span className="font-bold text-red-600">
+                      {new Date(listing.deadline).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </span>
                   </div>
                 )}
               </div>
@@ -857,7 +1025,7 @@ export default function ListingDetailPage() {
             </div>
 
             {/* RATINGS & REVIEWS SECTION */}
-            <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] p-6 sm:p-8 shadow-xs space-y-5">
+            <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] p-4 sm:p-8 shadow-xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2F5F9] pb-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -992,7 +1160,7 @@ export default function ListingDetailPage() {
           <div className="space-y-6">
 
             {/* Poster Profile Card */}
-            <div className="bg-[#FFFFFF] rounded-3xl border border-[#DDE3EA] p-6 shadow-xs space-y-4">
+            <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] p-4 sm:p-6 shadow-xs space-y-4">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
                 Posted By
               </span>
