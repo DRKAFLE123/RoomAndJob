@@ -27,19 +27,16 @@ import { ListingQAModal } from '@/components/ListingQAModal';
 import { formatCompactTime } from '@/components/ListingCard';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
-import { formatDistanceLabel } from '@/lib/geoUtils';
 
 interface ThoughtCardProps {
   thought: Listing;
   fullBleedMobile?: boolean;
-  distanceKm?: number | null;
   onRemoveListing?: (listingId: string) => void;
 }
 
 export const ThoughtCard: React.FC<ThoughtCardProps> = ({
   thought,
   fullBleedMobile = false,
-  distanceKm = null,
   onRemoveListing,
 }) => {
   const { user, openAuthModal } = useAuth();
@@ -288,17 +285,12 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
                   )}
                 </div>
 
-                {/* Subtitle: Location, Distance & Time */}
+                {/* Subtitle: Location & Time */}
                 <div className="flex items-center gap-1 text-[10px] leading-tight text-gray-500 mt-0.5 min-w-0">
                   <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate">
                     <MapPin className="w-2.5 h-2.5 text-[#FF8500] shrink-0" />
                     <span className="truncate">{thought.area}, {thought.city}</span>
                   </span>
-                  {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
-                    <span className="text-[9px] font-extrabold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1 rounded shrink-0">
-                      {formatDistanceLabel(distanceKm)}
-                    </span>
-                  )}
                   <span className="shrink-0">•</span>
                   <span className="text-gray-400 font-medium shrink-0">
                     {formatCompactTime(thought.createdAt)}
@@ -375,81 +367,83 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
           )}
         </div>
 
-        {/* 4. CARD FOOTER: SOCIAL ACTIONS */}
+        {/* 4. CARD FOOTER: SOCIAL ACTIONS (Like, Comment, Share, Fav aligned left) */}
         <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-[#F8FAFC] border-t border-gray-100 flex items-center justify-between gap-2">
-          {/* Left Actions: Like & Comments */}
-          <div className="flex items-center gap-3">
+          {/* Left Actions: Like, Comment, Share & Fav */}
+          <div className="flex items-center gap-2 sm:gap-3">
             {/* Like Button */}
             <button
               type="button"
               onClick={handleLike}
-              className={`flex items-center gap-1.5 text-xs font-bold transition px-2.5 py-1 rounded-xl cursor-pointer ${
+              className={`flex items-center gap-1.5 text-xs font-bold transition px-2 py-1 rounded-xl cursor-pointer ${
                 liked
                   ? 'bg-red-50 text-red-500'
                   : 'text-gray-600 hover:text-red-500 hover:bg-gray-100'
               }`}
+              title={liked ? 'Unlike thought' : 'Like thought'}
             >
               <Heart className={`w-4 h-4 ${liked ? 'fill-red-500' : ''}`} />
               <span>{likesCount}</span>
             </button>
 
-            {/* Community Answers / Q&A Button */}
+            {/* Comment / Answers Button */}
             <button
               type="button"
               onClick={() => setIsQAModalOpen(true)}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#073B70] hover:bg-blue-50 px-2.5 py-1 rounded-xl transition cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-[#073B70] hover:bg-blue-50 px-2 py-1 rounded-xl transition cursor-pointer"
+              title="View answers & comments"
             >
               <MessageCircle className="w-4 h-4 text-[#073B70]" />
-              <span>{comments.length} Answers</span>
-            </button>
-          </div>
-
-          {/* Right Actions: Share & Bookmark */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleBookmark}
-              className={`p-1.5 rounded-xl transition cursor-pointer ${
-                isSaved ? 'text-[#FF8500] bg-[#FFF8F0]' : 'text-gray-400 hover:text-gray-700'
-              }`}
-              title="Bookmark thought"
-            >
-              <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#FF8500]' : ''}`} />
+              <span>{comments.length}</span>
             </button>
 
+            {/* Share Button */}
             <button
               type="button"
               onClick={handleShare}
-              className="p-1.5 rounded-xl text-gray-400 hover:text-[#073B70] transition cursor-pointer"
+              className="p-1.5 rounded-xl text-gray-500 hover:text-[#073B70] hover:bg-gray-100 transition cursor-pointer"
               title="Share thought"
             >
               <Share2 className="w-4 h-4" />
             </button>
 
-            {isOwnerOrAdmin && (
-              <div className="flex items-center gap-1 pl-1 border-l border-gray-200">
-                <button
-                  type="button"
-                  disabled={isManagingPost}
-                  onClick={handleUnlistThought}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
-                  title="Unlist from Live Feed"
-                >
-                  <EyeOff className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Unlist</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isManagingPost}
-                  onClick={handleDeleteThought}
-                  className="p-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition cursor-pointer disabled:opacity-50"
-                  title="Delete thought permanently"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
+            {/* Fav / Bookmark Button */}
+            <button
+              type="button"
+              onClick={handleBookmark}
+              className={`p-1.5 rounded-xl transition cursor-pointer ${
+                isSaved ? 'text-[#FF8500] bg-[#FFF8F0]' : 'text-gray-500 hover:text-[#FF8500] hover:bg-gray-100'
+              }`}
+              title={isSaved ? 'Saved to favorites' : 'Favorite thought'}
+            >
+              <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#FF8500]' : ''}`} />
+            </button>
           </div>
+
+          {/* Right Owner Actions (if owner/admin) */}
+          {isOwnerOrAdmin && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isManagingPost}
+                onClick={handleUnlistThought}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                title="Unlist from Live Feed"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Unlist</span>
+              </button>
+              <button
+                type="button"
+                disabled={isManagingPost}
+                onClick={handleDeleteThought}
+                className="p-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition cursor-pointer disabled:opacity-50"
+                title="Delete thought permanently"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

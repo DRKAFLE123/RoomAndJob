@@ -49,9 +49,11 @@ import {
   Trash2,
   Wifi,
   GraduationCap,
-  Video
+  Video,
+  Mail
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
+import { clearFeedCache } from '@/lib/postMapper';
 import { mockSponsoredBanners } from '@/data/sponsoredBanners';
 import { UPGRADE_PACKAGES } from '@/data/packages';
 import { UpgradePackageModal } from '@/components/UpgradePackageModal';
@@ -495,6 +497,7 @@ export default function PosterDashboardPage() {
         return;
       }
 
+      clearFeedCache();
       setMyListings((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
       );
@@ -531,6 +534,7 @@ export default function PosterDashboardPage() {
         showActionToast(data.error || 'Failed to delete post.');
         return;
       }
+      clearFeedCache();
       setMyListings((prev) => prev.filter((item) => item.id !== id));
       showActionToast('Post permanently deleted.');
     } catch {

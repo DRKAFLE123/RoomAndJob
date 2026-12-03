@@ -39,6 +39,21 @@ interface AuthContextType {
   openAuthModal: (redirectAfterLogin?: string) => void;
   closeAuthModal: () => void;
   loginWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  registerImmediate: (payload: RegisterPayload) => Promise<{
+    success: boolean;
+    verificationEmailSent?: boolean;
+    verificationWarning?: string;
+    devCode?: string;
+    error?: string;
+  }>;
+  verifyEmailCode: (code: string, email?: string) => Promise<{ success: boolean; error?: string }>;
+  resendVerificationEmail: (email?: string) => Promise<{
+    success: boolean;
+    sent?: boolean;
+    message?: string;
+    devCode?: string;
+    error?: string;
+  }>;
   registerSendOtp: (payload: RegisterPayload) => Promise<{ success: boolean; sentViaSmtp?: boolean; devCode?: string; error?: string }>;
   registerVerifyOtp: (payload: Omit<RegisterPayload, 'confirmPassword'> & { code: string }) => Promise<{ success: boolean; error?: string }>;
   sendOtp: (phone: string) => Promise<{ success: boolean; otpCode?: string; isExistingUser?: boolean; userName?: string; error?: string }>;
@@ -61,6 +76,21 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+async function parseJsonSafely(res: Response): Promise<any> {
+  const raw = await res.text().catch(() => '');
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const looksLikeHtml = raw.trim().startsWith('<');
+    return {
+      error: looksLikeHtml
+        ? `Security check or gateway returned an unexpected page (HTTP ${res.status}). Please refresh and try again.`
+        : `Unexpected server response (HTTP ${res.status}).`,
+    };
+  }
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -154,7 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
         return { success: false, error: data.error || 'Login failed' };
       }
@@ -168,6 +198,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const registerImmediate = async (payload: RegisterPayload) => {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await parseJsonSafely(res);
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Could not create account.' };
+      }
+      if (data.user) {
+        hydrateAndSetUser(data.user);
+      }
+      return {
+        success: true,
+        verificationEmailSent: Boolean(data.verificationEmailSent),
+        verificationWarning: data.verificationWarning,
+        devCode: data.devCode,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error during registration.' };
+    }
+  };
+
+  const verifyEmailCode = async (code: string, email?: string) => {
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, email }),
+      });
+      const data = await parseJsonSafely(res);
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Invalid or expired code.' };
+      }
+      updateUser({ isEmailVerified: true });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error verifying code.' };
+    }
+  };
+
+  const resendVerificationEmail = async (email?: string) => {
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await parseJsonSafely(res);
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Failed to resend verification email.' };
+      }
+      return {
+        success: Boolean(data.success),
+        sent: Boolean(data.sent),
+        message: data.message,
+        devCode: data.devCode,
+        error: data.error,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error sending verification email.' };
+    }
+  };
+
   const registerSendOtp = async (payload: RegisterPayload) => {
     try {
       const res = await fetch('/api/auth/register/send-otp', {
@@ -175,7 +271,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
         return { success: false, error: data.error || 'Could not send Gmail verification code' };
       }
@@ -384,6 +480,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         openAuthModal,
         closeAuthModal,
         loginWithEmail,
+        registerImmediate,
+        verifyEmailCode,
+        resendVerificationEmail,
         registerSendOtp,
         registerVerifyOtp,
         sendOtp,

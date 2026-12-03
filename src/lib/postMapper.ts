@@ -93,3 +93,59 @@ export function mapApiPostToListing(p: any): Listing {
     status: p.status || 'ACTIVE',
   };
 }
+
+const FEED_CACHE_KEY = 'roomandjob_feed_cache_v1';
+let memoryFeedCache: Listing[] | null = null;
+
+export function getCachedFeedListings(): Listing[] | null {
+  if (memoryFeedCache && memoryFeedCache.length > 0) {
+    return memoryFeedCache;
+  }
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(FEED_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      memoryFeedCache = parsed;
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+export function setCachedFeedListings(listings: Listing[]): void {
+  memoryFeedCache = listings;
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(FEED_CACHE_KEY, JSON.stringify(listings.slice(0, 60)));
+  } catch {
+    // Ignore storage quota errors if images include data URIs
+  }
+}
+
+export function removeCachedFeedListing(id: string): void {
+  if (memoryFeedCache) {
+    memoryFeedCache = memoryFeedCache.filter((item) => item.id !== id);
+  }
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = sessionStorage.getItem(FEED_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      sessionStorage.setItem(
+        FEED_CACHE_KEY,
+        JSON.stringify(parsed.filter((item: Listing) => item.id !== id))
+      );
+    }
+  } catch {}
+}
+
+export function clearFeedCache(): void {
+  memoryFeedCache = null;
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(FEED_CACHE_KEY);
+  } catch {}
+}

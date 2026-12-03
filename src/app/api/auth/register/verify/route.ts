@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/password';
-import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { createSessionToken, SESSION_COOKIE_NAME, isHttpsRequest } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       name: SESSION_COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttpsRequest(req),
       sameSite: 'lax',
       path: '/',
       maxAge: 30 * 24 * 60 * 60,

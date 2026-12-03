@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { sendGmailOtpEmail } from '@/lib/mailer';
+import { sendGmailVerificationEmail } from '@/lib/mailer';
+import { getRequestOrigin } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -88,8 +89,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // 4. Send OTP to user's Gmail
-    const mailResult = await sendGmailOtpEmail(cleanEmail, code, cleanName);
+    // 4. Send OTP + link to user's Gmail (best-effort)
+    const origin = getRequestOrigin(req);
+    const mailResult = await sendGmailVerificationEmail({
+      toEmail: cleanEmail,
+      code,
+      recipientName: cleanName,
+      verifyUrl: `${origin}/dashboard`,
+    });
 
     if (!mailResult.success) {
       return NextResponse.json(

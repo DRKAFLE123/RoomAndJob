@@ -13,7 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Listing, ReviewItem, ListingComment } from '@/types';
 import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
-import { mapApiPostToListing } from '@/lib/postMapper';
+import { mapApiPostToListing, clearFeedCache } from '@/lib/postMapper';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -222,6 +222,7 @@ export default function ListingDetailPage() {
         setOwnerActionMsg(data.error || 'Could not update post status.');
         return;
       }
+      clearFeedCache();
       setListing((prev) => ({
         ...prev,
         status: nextStatus,
@@ -253,6 +254,7 @@ export default function ListingDetailPage() {
         setOwnerActionMsg(data.error || 'Failed to delete post.');
         return;
       }
+      clearFeedCache();
       router.push('/dashboard');
     } catch {
       setOwnerActionMsg('Network error deleting post.');

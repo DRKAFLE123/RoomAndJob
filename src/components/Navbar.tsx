@@ -33,11 +33,13 @@ import {
   MessageSquare,
   Bell,
   AlertCircle,
-  Search
+  Search,
+  Mail
 } from 'lucide-react';
 import { UpgradePackageModal } from './UpgradePackageModal';
 import { PostTypeModal } from './PostTypeModal';
 import { PackageTier } from '@/types';
+import { buildSeoPath } from '@/utils/seoUrl';
 
 export interface CountryOption {
   code: string;
@@ -156,6 +158,25 @@ export const Navbar: React.FC<NavbarProps> = ({
   const selectedCountryObj = COUNTRIES.find((c) => c.name === currentCountry) || COUNTRIES[0];
   const shouldShowNavbar = isNavbarVisible && !isSearchActive && !isSearchMode;
 
+  const isFeedPage =
+    !pathname?.startsWith('/dashboard') &&
+    !pathname?.startsWith('/post') &&
+    !pathname?.startsWith('/partners') &&
+    !pathname?.startsWith('/wallet') &&
+    !pathname?.startsWith('/super-admin') &&
+    !pathname?.startsWith('/privacy') &&
+    !pathname?.startsWith('/terms') &&
+    !pathname?.startsWith('/verify-email') &&
+    !pathname?.startsWith('/listing/');
+
+  const handleNavTabSelect = (tab: 'all' | 'room' | 'job' | 'thought') => {
+    if (!isFeedPage) {
+      router.push(buildSeoPath({ country: currentCountry, tab }));
+      return;
+    }
+    onSelectTab(tab);
+  };
+
   const handlePostClick = () => {
     if (!user) {
       openAuthModal('/post');
@@ -176,9 +197,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* 1. LEFT: Brand Logo + Compact Search Trigger Icon */}
             <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0">
               <Link 
-                href="/" 
+                href={buildSeoPath({ country: currentCountry, tab: 'all' })} 
                 onClick={() => {
-                  if (pathname === '/') {
+                  if (isFeedPage) {
                     onSelectTab('all');
                   }
                 }}
@@ -213,9 +234,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="hidden md:flex flex-1 justify-center">
               <div className="flex items-center p-1 bg-[#F2F5F9] rounded-xl border border-[#DDE3EA]">
                 <button
-                  onClick={() => onSelectTab('all')}
+                  onClick={() => handleNavTabSelect('all')}
                   className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    activeTab === 'all'
+                    isFeedPage && activeTab === 'all'
                       ? 'bg-[#073B70] text-white shadow-xs'
                       : 'text-[#263445] hover:text-[#073B70]'
                   }`}
@@ -223,9 +244,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   Home
                 </button>
                 <button
-                  onClick={() => onSelectTab('room')}
+                  onClick={() => handleNavTabSelect('room')}
                   className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    activeTab === 'room'
+                    isFeedPage && activeTab === 'room'
                       ? 'bg-[#073B70] text-white shadow-xs'
                       : 'text-[#263445] hover:text-[#073B70]'
                   }`}
@@ -233,9 +254,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   Rooms &amp; Flats
                 </button>
                 <button
-                  onClick={() => onSelectTab('job')}
+                  onClick={() => handleNavTabSelect('job')}
                   className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    activeTab === 'job'
+                    isFeedPage && activeTab === 'job'
                       ? 'bg-[#073B70] text-white shadow-xs'
                       : 'text-[#263445] hover:text-[#073B70]'
                   }`}
@@ -243,9 +264,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   Jobs
                 </button>
                 <button
-                  onClick={() => onSelectTab('thought')}
+                  onClick={() => handleNavTabSelect('thought')}
                   className={`px-4 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer ${
-                    activeTab === 'thought'
+                    isFeedPage && activeTab === 'thought'
                       ? 'bg-[#073B70] text-white shadow-xs'
                       : 'text-[#263445] hover:text-[#073B70]'
                   }`}
@@ -710,16 +731,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
       {!hideBottomNav && !pathname?.startsWith('/listing/') && (() => {
-        const isFeedPage =
-          !pathname?.startsWith('/dashboard') &&
-          !pathname?.startsWith('/post') &&
-          !pathname?.startsWith('/partners') &&
-          !pathname?.startsWith('/wallet') &&
-          !pathname?.startsWith('/super-admin') &&
-          !pathname?.startsWith('/privacy') &&
-          !pathname?.startsWith('/terms') &&
-          !pathname?.startsWith('/listing/');
-
         const isHomeActive = isFeedPage && activeTab === 'all';
         const isRoomActive = isFeedPage && activeTab === 'room';
         const isJobActive = isFeedPage && activeTab === 'job';
@@ -733,10 +744,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               
               {/* 1. Home */}
               <button
-                onClick={() => {
-                  if (!isFeedPage) router.push('/');
-                  onSelectTab('all');
-                }}
+                onClick={() => handleNavTabSelect('all')}
                 aria-current={isHomeActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
                   isHomeActive
@@ -750,10 +758,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* 2. Room */}
               <button
-                onClick={() => {
-                  if (!isFeedPage) router.push('/');
-                  onSelectTab('room');
-                }}
+                onClick={() => handleNavTabSelect('room')}
                 aria-current={isRoomActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
                   isRoomActive
@@ -778,10 +783,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* 4. Jobs */}
               <button
-                onClick={() => {
-                  if (!isFeedPage) router.push('/');
-                  onSelectTab('job');
-                }}
+                onClick={() => handleNavTabSelect('job')}
                 aria-current={isJobActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
                   isJobActive
@@ -795,10 +797,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* 5. Community Thoughts */}
               <button
-                onClick={() => {
-                  if (!isFeedPage) router.push('/');
-                  onSelectTab('thought');
-                }}
+                onClick={() => handleNavTabSelect('thought')}
                 aria-current={isThoughtActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] px-2.5 py-1 text-[10px] transition cursor-pointer ${
                   isThoughtActive

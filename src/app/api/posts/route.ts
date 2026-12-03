@@ -75,6 +75,13 @@ export async function GET(req: NextRequest) {
     }
 
     try {
+      const requestedLimit = Number(searchParams.get('limit'));
+      const queryLimit = mine
+        ? 200
+        : Number.isFinite(requestedLimit) && requestedLimit > 0
+        ? Math.min(200, Math.round(requestedLimit))
+        : 60;
+
       const posts = await prisma.post.findMany({
         where,
         include: {
@@ -95,7 +102,7 @@ export async function GET(req: NextRequest) {
           },
         },
         orderBy: { createdAt: 'desc' },
-        take: 200,
+        take: queryLimit,
       });
 
       return NextResponse.json({ success: true, posts });

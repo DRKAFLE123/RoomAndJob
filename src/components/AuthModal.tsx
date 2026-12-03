@@ -4,45 +4,37 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
   X,
-  Phone,
   Mail,
   Lock,
   Eye,
   EyeOff,
   ArrowRight,
-  ArrowLeft,
-  CheckCircle2,
   AlertCircle,
   User,
   Loader2,
-  RefreshCw,
   KeyRound,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 
-type AuthMode = 'login' | 'register' | 'register_otp' | 'google_phone' | 'google_otp';
+type AuthMode = 'login' | 'register' | 'google_phone';
 
 export const AuthModal: React.FC = () => {
   const {
     isAuthModalOpen,
     closeAuthModal,
     loginWithEmail,
-    registerSendOtp,
-    registerVerifyOtp,
-    sendOtp,
-    verifyOtp,
+    registerImmediate,
     loginWithGoogleUser,
   } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  // Login form state
-  const [loginEmail, setLoginEmail] = useState('');
+  // Login form state (supports Gmail or saved Mobile Number)
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPw, setShowLoginPw] = useState(false);
 
@@ -55,11 +47,6 @@ export const AuthModal: React.FC = () => {
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPw, setShowRegPw] = useState(false);
   const [showRegConfirmPw, setShowRegConfirmPw] = useState(false);
-
-  // Gmail OTP state
-  const [otpCode, setOtpCode] = useState('');
-  const [devOtpPreview, setDevOtpPreview] = useState<string | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(0);
 
   // Google Sign-In state (when compulsory mobile linking is needed)
   const [googleUser, setGoogleUser] = useState<{
@@ -74,26 +61,13 @@ export const AuthModal: React.FC = () => {
     if (isAuthModalOpen) {
       setMode('login');
       setError(null);
-      setInfoMsg(null);
-      setOtpCode('');
-      setDevOtpPreview(null);
-      setResendCooldown(0);
     } else {
       setGoogleUser(null);
       setLoginPassword('');
       setRegPassword('');
       setRegConfirmPassword('');
-      setOtpCode('');
-      setDevOtpPreview(null);
     }
   }, [isAuthModalOpen]);
-
-  // Countdown timer for OTP resend
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
 
   if (!isAuthModalOpen) return null;
 
@@ -101,14 +75,12 @@ export const AuthModal: React.FC = () => {
 
   const switchMode = (target: AuthMode) => {
     setError(null);
-    setInfoMsg(null);
     setMode(target);
   };
 
   // ── 1. Google One-Click Sign-In ────────────────────────────────────────────
   const handleGoogleSignIn = async () => {
     setError(null);
-    setInfoMsg(null);
     setIsLoading(true);
     try {
       if (!auth) throw new Error('Google Sign-In is currently unavailable.');
@@ -137,7 +109,6 @@ export const AuthModal: React.FC = () => {
         return;
       }
 
-      // Compulsory mobile number linking step for new Google accounts
       setGoogleUser({
         email: fbUser.email || '',
         name: fbUser.displayName || '',
@@ -154,29 +125,28 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // ── 2. Email & Password Login ──────────────────────────────────────────────
+  // ── 2. Gmail or Mobile + Password Login ────────────────────────────────────
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!loginEmail.trim() || !loginPassword) {
-      setError('Please enter both your email address and password.');
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setError('Please enter your Gmail or mobile number and password.');
       return;
     }
 
     setIsLoading(true);
-    const res = await loginWithEmail(loginEmail.trim(), loginPassword);
+    const res = await loginWithEmail(loginIdentifier.trim(), loginPassword);
     setIsLoading(false);
 
     if (!res.success) {
-      setError(res.error || 'Invalid email or password.');
+      setError(res.error || 'Invalid credentials.');
     }
   };
 
-  // ── 3. Register Step 1: Validate & Send OTP to Gmail ───────────────────────
-  const handleRegisterSendOtp = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  // ── 3. Direct Register & Auto-Login (Saves Name, Gmail, Mobile, Password) ──
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
-    setInfoMsg(null);
 
     const cleanEmail = regEmail.trim().toLowerCase();
     if (!regName.trim() || regName.trim().length < 2) {
@@ -201,7 +171,7 @@ export const AuthModal: React.FC = () => {
     }
 
     setIsLoading(true);
-    const result = await registerSendOtp({
+    const result = await registerImmediate({
       name: regName.trim(),
       email: cleanEmail,
       phone: fullPhone,
@@ -211,92 +181,44 @@ export const AuthModal: React.FC = () => {
     setIsLoading(false);
 
     if (!result.success) {
-      setError(result.error || 'Could not send verification OTP to Gmail.');
+      setError(result.error || 'Could not create your account.');
       return;
     }
 
-    setOtpCode('');
-    setDevOtpPreview(result.devCode || null);
-    setResendCooldown(60);
-    setInfoMsg(
-      result.sentViaSmtp
-        ? `We sent a 6-digit code to ${cleanEmail}. Check your Gmail inbox or spam folder.`
-        : `Verification code ready for ${cleanEmail}.`
-    );
-    setMode('register_otp');
+    closeAuthModal();
   };
 
-  // ── 4. Register Step 2: Verify Gmail OTP & Create Account ──────────────────
-  const handleRegisterVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (otpCode.trim().length < 6) {
-      setError('Please enter the 6-digit verification code sent to your Gmail.');
-      return;
-    }
-
-    setIsLoading(true);
-    const result = await registerVerifyOtp({
-      name: regName.trim(),
-      email: regEmail.trim().toLowerCase(),
-      phone: fullPhone,
-      password: regPassword,
-      code: otpCode.trim(),
-    });
-    setIsLoading(false);
-
-    if (!result.success) {
-      setError(result.error || 'Invalid or expired verification code.');
-    }
-  };
-
-  // ── 5. Google Compulsory Phone Linking ─────────────────────────────────────
-  const handleGoogleSendPhoneOtp = async (e: React.FormEvent) => {
+  // ── 4. Google Sign-In Compulsory Mobile Save (No OTP) ───────────────────────
+  const handleGoogleSavePhone = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!phoneNumber.trim() || phoneNumber.trim().length < 8) {
       setError('Please enter a valid compulsory mobile number.');
       return;
     }
+    if (!googleUser) return;
 
     setIsLoading(true);
-    const res = await sendOtp(fullPhone);
-    setIsLoading(false);
-
-    if (!res.success) {
-      setError(res.error || 'Failed to send verification code.');
-      return;
-    }
-
-    setDevOtpPreview(res.otpCode || null);
-    if (res.otpCode) setOtpCode(res.otpCode);
-    setMode('google_otp');
-  };
-
-  const handleGoogleVerifyPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (otpCode.trim().length < 6) {
-      setError('Please enter the 6-digit verification code.');
-      return;
-    }
-
-    setIsLoading(true);
-    const res = await verifyOtp(
-      fullPhone,
-      otpCode.trim(),
-      googleUser?.name,
-      undefined,
-      undefined,
-      false,
-      googleUser?.avatarUrl,
-      googleUser?.email,
-      googleUser?.googleId
-    );
-    setIsLoading(false);
-
-    if (!res.success) {
-      setError(res.error || 'Could not verify mobile number.');
+    try {
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...googleUser,
+          phone: fullPhone,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.user) {
+        setError(data.error || 'Could not save your mobile number.');
+        return;
+      }
+      loginWithGoogleUser(data.user);
+      closeAuthModal();
+    } catch (err: any) {
+      setError(err.message || 'Network error saving mobile number.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -306,27 +228,17 @@ export const AuthModal: React.FC = () => {
       case 'login':
         return {
           title: 'Welcome Back',
-          subtitle: 'Log in to post rooms & jobs, save listings & connect directly',
+          subtitle: 'Log in with your saved Gmail or mobile number',
         };
       case 'register':
         return {
           title: 'Create Your Account',
-          subtitle: 'Gmail verification & compulsory mobile number required',
-        };
-      case 'register_otp':
-        return {
-          title: 'Verify Your Gmail',
-          subtitle: `Enter the 6-digit code sent to ${regEmail.trim()}`,
+          subtitle: 'Enter your Gmail & mobile number to register and start right away',
         };
       case 'google_phone':
         return {
-          title: 'Link Compulsory Mobile',
-          subtitle: 'Mobile number is required for direct tenant & employer calls',
-        };
-      case 'google_otp':
-        return {
-          title: 'Verify Mobile Number',
-          subtitle: `Enter the 6-digit code sent to ${fullPhone}`,
+          title: 'Add Compulsory Mobile',
+          subtitle: 'Saved for direct calls, WhatsApp & future login',
         };
     }
   };
@@ -363,31 +275,23 @@ export const AuthModal: React.FC = () => {
           </div>
         )}
 
-        {/* Info Alert */}
-        {infoMsg && (
-          <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] flex items-start gap-2">
-            <Mail className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#073B70]" />
-            <span>{infoMsg}</span>
-          </div>
-        )}
-
         {/* ════════════════════════════════════════════════════════════════════
-            VIEW 1: LOGIN FORM
+            VIEW 1: LOGIN FORM (Gmail or Mobile Number + Password)
            ════════════════════════════════════════════════════════════════════ */}
         {mode === 'login' && (
           <div className="space-y-4">
             <form onSubmit={handleLoginSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  Email / Gmail Address
+                  Gmail or Mobile Number
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none" />
                   <input
-                    type="email"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="yourname@gmail.com"
+                    type="text"
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    placeholder="yourname@gmail.com or 98XXXXXXXX"
                     autoFocus
                     required
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] focus:bg-white text-base sm:text-sm font-semibold text-[#263445] placeholder:text-gray-400 outline-none transition"
@@ -478,11 +382,11 @@ export const AuthModal: React.FC = () => {
         )}
 
         {/* ════════════════════════════════════════════════════════════════════
-            VIEW 2: REGISTER FORM (Name, Gmail, Compulsory Mobile, Password, Confirm Password)
+            VIEW 2: REGISTER FORM (Name, Gmail, Mobile, Password, Confirm)
            ════════════════════════════════════════════════════════════════════ */}
         {mode === 'register' && (
           <div className="space-y-4">
-            <form onSubmit={handleRegisterSendOtp} className="space-y-3">
+            <form onSubmit={handleRegisterSubmit} className="space-y-3">
               {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-[#263445] mb-1">
@@ -519,7 +423,7 @@ export const AuthModal: React.FC = () => {
                   />
                 </div>
                 <p className="text-[10px] text-gray-500 mt-1">
-                  We will send a 6-digit OTP to this Gmail to verify your account.
+                  Saved to your account for future logins (no OTP required right now).
                 </p>
               </div>
 
@@ -624,11 +528,11 @@ export const AuthModal: React.FC = () => {
                 {isLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Sending OTP to Gmail...</span>
+                    <span>Creating Account...</span>
                   </>
                 ) : (
                   <>
-                    <span>Send OTP to Gmail</span>
+                    <span>Create Account &amp; Log In</span>
                     <ArrowRight className="w-4 h-4 text-white" />
                   </>
                 )}
@@ -650,96 +554,10 @@ export const AuthModal: React.FC = () => {
         )}
 
         {/* ════════════════════════════════════════════════════════════════════
-            VIEW 3: GMAIL OTP VERIFICATION (STEP 2 OF REGISTER)
-           ════════════════════════════════════════════════════════════════════ */}
-        {mode === 'register_otp' && (
-          <form onSubmit={handleRegisterVerify} className="space-y-4">
-            {/* Dev Preview Fallback (only appears locally if SMTP env isn't configured) */}
-            {devOtpPreview && (
-              <div
-                onClick={() => setOtpCode(devOtpPreview)}
-                className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-center cursor-pointer hover:bg-emerald-100/80 transition shadow-2xs group"
-                title="Tap to auto-fill code"
-              >
-                <div className="text-[11px] font-bold text-emerald-800 flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Dev Mode Verification Code:</span>
-                  <span className="font-mono text-sm tracking-wider font-black text-emerald-900 group-hover:underline">
-                    {devOtpPreview}
-                  </span>
-                </div>
-                <span className="text-[10px] text-emerald-600 font-medium block mt-0.5">
-                  (SMTP not set in .env • Tap to auto-fill)
-                </span>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-[#263445] mb-1.5 text-center">
-                6-Digit Gmail Verification Code
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="000000"
-                autoFocus
-                required
-                className="w-full px-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-center text-xl font-mono tracking-widest font-black text-[#073B70] outline-none shadow-2xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading || otpCode.length < 6}
-              className="w-full py-2.5 sm:py-3 rounded-xl bg-[#073B70] hover:bg-[#062d56] text-white text-sm font-black shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying &amp; Creating Account...</span>
-                </>
-              ) : (
-                <>
-                  <span>Verify Gmail &amp; Register</span>
-                  <CheckCircle2 className="w-4 h-4" />
-                </>
-              )}
-            </button>
-
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className="inline-flex items-center gap-1 text-gray-500 hover:text-[#073B70] font-semibold cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Edit details</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={resendCooldown > 0 || isLoading}
-                onClick={() => handleRegisterSendOtp()}
-                className="inline-flex items-center gap-1 text-[#073B70] hover:text-[#FF7A00] font-bold disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>
-                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
-                </span>
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* ════════════════════════════════════════════════════════════════════
-            VIEW 4: GOOGLE COMPULSORY PHONE LINKING
+            VIEW 3: GOOGLE COMPULSORY MOBILE NUMBER (NO OTP)
            ════════════════════════════════════════════════════════════════════ */}
         {mode === 'google_phone' && googleUser && (
-          <form onSubmit={handleGoogleSendPhoneOtp} className="space-y-4">
+          <form onSubmit={handleGoogleSavePhone} className="space-y-4">
             <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-200/80 space-y-1.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
@@ -755,11 +573,11 @@ export const AuthModal: React.FC = () => {
                   </span>
                 </div>
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full shrink-0">
-                  Gmail Verified ✓
+                  Gmail Linked ✓
                 </span>
               </div>
               <p className="text-[11px] text-[#073B70] font-medium leading-snug">
-                * Mobile number is compulsory so landlords and seekers can reach you directly via phone &amp; WhatsApp.
+                * Mobile number is compulsory so seekers &amp; posters can reach you directly via call &amp; WhatsApp.
               </p>
             </div>
 
@@ -796,68 +614,9 @@ export const AuthModal: React.FC = () => {
               disabled={isLoading}
               className="w-full flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer active:scale-99"
             >
-              <span>{isLoading ? 'Sending Code...' : 'Verify & Link Number'}</span>
+              <span>{isLoading ? 'Saving...' : 'Save Mobile & Continue'}</span>
               <ArrowRight className="w-4 h-4 text-white" />
             </button>
-          </form>
-        )}
-
-        {/* ════════════════════════════════════════════════════════════════════
-            VIEW 5: GOOGLE PHONE OTP VERIFICATION
-           ════════════════════════════════════════════════════════════════════ */}
-        {mode === 'google_otp' && (
-          <form onSubmit={handleGoogleVerifyPhoneOtp} className="space-y-4">
-            {devOtpPreview && (
-              <div
-                onClick={() => setOtpCode(devOtpPreview)}
-                className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-center cursor-pointer hover:bg-emerald-100/80 transition shadow-2xs"
-              >
-                <div className="text-[11px] font-bold text-emerald-800 flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Verification Code:</span>
-                  <span className="font-mono text-sm tracking-wider font-black text-emerald-900">
-                    {devOtpPreview}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-[#263445] mb-1.5 text-center">
-                6-Digit Mobile Verification Code
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="000000"
-                autoFocus
-                required
-                className="w-full px-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-center text-xl font-mono tracking-widest font-black text-[#073B70] outline-none shadow-2xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading || otpCode.length < 6}
-              className="w-full py-2.5 sm:py-3 rounded-xl bg-[#073B70] hover:bg-[#062d56] text-white text-sm font-black shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>{isLoading ? 'Linking Account...' : 'Verify & Continue'}</span>
-              <CheckCircle2 className="w-4 h-4" />
-            </button>
-
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() => switchMode('google_phone')}
-                className="text-xs text-gray-500 hover:text-[#073B70] font-semibold underline cursor-pointer"
-              >
-                Change Phone Number
-              </button>
-            </div>
           </form>
         )}
       </div>

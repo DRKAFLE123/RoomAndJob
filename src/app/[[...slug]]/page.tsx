@@ -16,7 +16,12 @@ import { Footer } from '@/components/Footer';
 import { useAuth } from '@/context/AuthContext';
 import { Listing } from '@/types';
 import { buildSeoPath, parseSeoPath } from '@/utils/seoUrl';
-import { mapApiPostToListing } from '@/lib/postMapper';
+import {
+  mapApiPostToListing,
+  getCachedFeedListings,
+  setCachedFeedListings,
+  removeCachedFeedListing,
+} from '@/lib/postMapper';
 import {
   detectCountryFromTimezone,
   GeoCoords,
@@ -274,27 +279,48 @@ export default function HomePage() {
     }
   }, [currentCountry, selectedCity, activeTab, selectedCategory]);
 
-  // Fetch real posts exclusively from Database API
+  // Hydrate instant cached feed on mount, then refresh silently from PostgreSQL
   useEffect(() => {
+    const cached = getCachedFeedListings();
+    if (cached && cached.length > 0) {
+      setAllListings(cached);
+      setIsLoadingFeed(false);
+    }
+
+    let cancelled = false;
     async function fetchLivePosts() {
       try {
-        setIsLoadingFeed(true);
+        if (!cached || cached.length === 0) {
+          setIsLoadingFeed(true);
+        }
         const res = await fetch('/api/posts', { cache: 'no-store' });
         const data = await res.json();
+        if (cancelled) return;
         if (data.posts && data.posts.length > 0) {
           const formattedPosts: Listing[] = data.posts.map((p: any) => mapApiPostToListing(p));
           setAllListings(formattedPosts);
+          setCachedFeedListings(formattedPosts);
+        } else if (!cached || cached.length === 0) {
+          setAllListings([]);
         } else {
           setAllListings([]);
+          setCachedFeedListings([]);
         }
       } catch (err) {
         console.error('Failed to load listings from database', err);
-        setAllListings([]);
+        if (!cancelled && (!cached || cached.length === 0)) {
+          setAllListings([]);
+        }
       } finally {
-        setIsLoadingFeed(false);
+        if (!cancelled) {
+          setIsLoadingFeed(false);
+        }
       }
     }
     fetchLivePosts();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Restore scroll position when returning from detail page
@@ -396,6 +422,7 @@ export default function HomePage() {
     const map = new Map<string, number>();
     if (!userCoords) return map;
     for (const item of allListings) {
+      if (item.type === 'thought') continue;
       const dist = getListingDistanceKm(userCoords, item);
       if (typeof dist === 'number' && Number.isFinite(dist)) {
         map.set(item.id, dist);
@@ -945,12 +972,50 @@ export default function HomePage() {
             </div>
 
             {/* 1-CARD VERTICAL STREAM (Facebook & TikTok Scroll Habit + In-Feed Slider Ads) */}
-            {visibleListings.length > 0 ? (
+            {isLoadingFeed && allListings.length === 0 ? (
+              <div className="space-y-3 sm:space-y-5" aria-busy="true" aria-label="Loading feed">
+                {[0, 1, 2].map((skeletonIdx) => (
+                  <div
+                    key={skeletonIdx}
+                    className="-mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] bg-white overflow-hidden shadow-xs animate-pulse"
+                  >
+                    <div className="px-4 py-3 flex items-center justify-between border-b border-[#F2F5F9]">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-full bg-slate-200" />
+                        <div className="space-y-1.5">
+                          <div className="h-3 w-28 bg-slate-200 rounded" />
+                          <div className="h-2.5 w-20 bg-slate-100 rounded" />
+                        </div>
+                      </div>
+                      <div className="h-6 w-16 bg-slate-100 rounded-xl" />
+                    </div>
+                    <div className="h-[245px] sm:h-[320px] bg-slate-100" />
+                    <div className="p-4 space-y-2.5">
+                      <div className="h-5 w-32 bg-slate-200 rounded" />
+                      <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                      <div className="h-3 w-1/2 bg-slate-100 rounded" />
+                      <div className="pt-3 border-t border-[#F2F5F9] flex justify-between items-center">
+                        <div className="flex gap-4">
+                          <div className="h-4 w-10 bg-slate-100 rounded" />
+                          <div className="h-4 w-10 bg-slate-100 rounded" />
+                        </div>
+                        <div className="h-8 w-24 bg-slate-200 rounded-full" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : visibleListings.length > 0 ? (
               <div className="space-y-2.5 sm:space-y-5">
                 {visibleListings.map((listing, idx) => {
                   const showSliderAd = !isSearchMode && (idx === 3 || (idx > 3 && (idx - 3) % 5 === 0));
                   const adSlotIndex = idx === 3 ? 0 : Math.floor((idx - 3) / 5);
                   const distKm = listingDistances.get(listing.id) ?? null;
+
+                  const handleRemoveFromFeed = (id: string) => {
+                    removeCachedFeedListing(id);
+                    setAllListings((prev) => prev.filter((item) => item.id !== id));
+                  };
 
                   return (
                     <React.Fragment key={listing.id}>
@@ -958,19 +1023,14 @@ export default function HomePage() {
                         <ThoughtCard
                           thought={listing}
                           fullBleedMobile
-                          distanceKm={distKm}
-                          onRemoveListing={(id) =>
-                            setAllListings((prev) => prev.filter((item) => item.id !== id))
-                          }
+                          onRemoveListing={handleRemoveFromFeed}
                         />
                       ) : (
                         <ListingCard
                           listing={listing}
                           fullBleedMobile
                           distanceKm={distKm}
-                          onRemoveListing={(id) =>
-                            setAllListings((prev) => prev.filter((item) => item.id !== id))
-                          }
+                          onRemoveListing={handleRemoveFromFeed}
                         />
                       )}
                       {showSliderAd && (

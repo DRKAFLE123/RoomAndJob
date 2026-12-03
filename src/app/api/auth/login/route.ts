@@ -7,20 +7,32 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
 
-    const cleanIdentifier = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const rawIdentifier = typeof email === 'string' ? email.trim() : '';
+    const cleanIdentifier = rawIdentifier.toLowerCase();
+    const compactPhone = rawIdentifier.replace(/[\s()-]+/g, '');
     if (!cleanIdentifier || !password || typeof password !== 'string') {
       return NextResponse.json(
-        { error: 'Email and password are required.' },
+        { error: 'Gmail or mobile number and password are required.' },
         { status: 400 }
       );
     }
 
-    // Lookup user by email (case-insensitive)
+    const phoneCandidates = Array.from(
+      new Set(
+        [
+          compactPhone,
+          /^(9[678]\d{8})$/.test(compactPhone) ? `+977${compactPhone}` : null,
+          /^\+977(9[678]\d{8})$/.test(compactPhone) ? compactPhone.replace(/^\+977/, '') : null,
+        ].filter(Boolean) as string[]
+      )
+    );
+
+    // Lookup user by email (case-insensitive) or phone number
     const user: any = await (prisma.user as any).findFirst({
       where: {
         OR: [
           { email: { equals: cleanIdentifier, mode: 'insensitive' } },
-          { phone: cleanIdentifier },
+          ...phoneCandidates.map((p) => ({ phone: p })),
         ],
       },
       include: {

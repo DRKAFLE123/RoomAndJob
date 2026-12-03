@@ -57,6 +57,7 @@ const THOUGHT_CATEGORIES = [
 import { getJobCategoriesForCountry, WORKPLACE_TYPES } from '@/data/jobCategories';
 import { getRoomCategoriesForCountry } from '@/data/roomCategories';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
+import { clearFeedCache } from '@/lib/postMapper';
 
 const ROOM_FACILITIES = [
   '24h Water',
@@ -881,6 +882,7 @@ function PostPageContent() {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('roomandjob_post_draft');
       }
+      clearFeedCache();
       setIsDraftResumed(false);
       setSuccessPostId(data.post?.id || 'new');
       setStep(5); // Success step
