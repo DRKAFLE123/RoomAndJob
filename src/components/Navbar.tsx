@@ -34,7 +34,8 @@ import {
   Bell,
   AlertCircle,
   Search,
-  Mail
+  Mail,
+  Download
 } from 'lucide-react';
 import { UpgradePackageModal } from './UpgradePackageModal';
 import { PostTypeModal } from './PostTypeModal';
@@ -679,6 +680,36 @@ export const Navbar: React.FC<NavbarProps> = ({
                               <span>Profile Settings</span>
                             </span>
                             <span className="text-[10px] text-gray-400 font-medium">Photo &amp; Name</span>
+                          </button>
+
+                          {/* Install App / Shortcut */}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setIsProfileOpen(false);
+                              const promptEvt = window.__roomandjobDeferredInstallPrompt;
+                              if (promptEvt) {
+                                await promptEvt.prompt();
+                                const choice = await promptEvt.userChoice;
+                                if (choice.outcome === 'accepted') {
+                                  window.__roomandjobDeferredInstallPrompt = null;
+                                }
+                                return;
+                              }
+                              const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+                              alert(
+                                isIos
+                                  ? 'To install RoomAndJob on iPhone/iPad: tap the Safari Share icon (↑) and choose "Add to Home Screen".'
+                                  : 'To install RoomAndJob or create a shortcut: open your browser menu (⋮) and select "Install app" or "Save and share → Create shortcut".'
+                              );
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#073B70] bg-blue-50/70 hover:bg-blue-100/80 rounded-xl transition text-left cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Download className="w-4 h-4 text-[#073B70]" />
+                              <span>Install App / Shortcut</span>
+                            </span>
+                            <span className="text-[10px] text-[#FF8500] font-black">PWA</span>
                           </button>
 
                           {/* 7. Help */}
