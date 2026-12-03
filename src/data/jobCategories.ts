@@ -84,6 +84,13 @@ export const WORKPLACE_TYPES: WorkplaceType[] = [
     iconName: 'Bike',
     description: 'Ride sharing, product deliveries, site visits, field sales',
   },
+  {
+    id: 'other',
+    label: 'Other / Custom Premises',
+    nepaliLabel: 'अन्य कार्यस्थल',
+    iconName: 'PlusCircle',
+    description: 'Salon, clinic, gym, studio, workshop, or custom workplace',
+  },
 ];
 
 export const JOB_CATEGORIES_BY_COUNTRY: Record<string, string[]> = {

@@ -36,11 +36,24 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
   const { user, openAuthModal } = useAuth();
 
   const [selectedPackage, setSelectedPackage] = useState<UpgradePackage | null>(null);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [paymentMethod, setPaymentMethod] = useState<'eSewa' | 'Khalti' | 'Bank Transfer' | 'Direct / Cash'>('eSewa');
   const [paymentReference, setPaymentReference] = useState('');
   const [remarks, setRemarks] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const getEffectivePrice = (pkg: UpgradePackage) => {
+    if (pkg.id === 'FREE') return 0;
+    if (pkg.id === 'VERIFIED_YEARLY') return pkg.price;
+    return billingCycle === 'annual' ? (pkg.annualPrice ?? pkg.price * 10) : pkg.price;
+  };
+
+  const getEffectivePeriod = (pkg: UpgradePackage) => {
+    if (pkg.id === 'FREE') return 'free';
+    if (pkg.id === 'VERIFIED_YEARLY' || billingCycle === 'annual') return 'year';
+    return 'month';
+  };
 
   // Sync initialPackageId if passed
   useEffect(() => {
@@ -80,6 +93,8 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
     setFeedbackMsg(null);
 
     try {
+      const effectiveCycle = selectedPackage.id === 'VERIFIED_YEARLY' ? 'annual' : billingCycle;
+      const effectiveAmount = getEffectivePrice(selectedPackage);
       const res = await fetch('/api/upgrades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -90,6 +105,7 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
           userRole: user.posterRole || 'person',
           currentPlan,
           requestedPackage: selectedPackage.id,
+          billingCycle: effectiveCycle,
           paymentMethod,
           paymentReference,
           remarks,
@@ -103,7 +119,7 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
 
       setFeedbackMsg({
         type: 'success',
-        text: `Upgrade request to ${selectedPackage.name} submitted successfully! Our Admin will review your payment & details to accept the upgrade promptly.`,
+        text: `Upgrade request to ${selectedPackage.name} (NPR ${effectiveAmount.toLocaleString()}/${effectiveCycle === 'annual' ? 'year' : 'month'}) submitted successfully! Our Admin will review your payment & details promptly.`,
       });
 
       // Save locally to show pending badge
@@ -113,7 +129,8 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
           JSON.stringify({
             packageId: selectedPackage.id,
             packageName: selectedPackage.name,
-            amount: selectedPackage.price,
+            amount: effectiveAmount,
+            billingCycle: effectiveCycle,
             requestedAt: new Date().toISOString(),
           })
         );
@@ -187,8 +204,40 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
         {/* Step 1: Packages Comparison Grid */}
         {!selectedPackage ? (
           <div className="space-y-4">
-            
-            {/* 3 Monthly Subscription Packages */}
+            {/* Monthly vs Annual Billing Toggle */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center p-1 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA]">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('monthly')}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    billingCycle === 'monthly'
+                      ? 'bg-[#073B70] text-white shadow-2xs'
+                      : 'text-gray-600 hover:text-[#073B70]'
+                  }`}
+                >
+                  Monthly (Rs. 100 / Rs. 200)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('annual')}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+                    billingCycle === 'annual'
+                      ? 'bg-[#FF8500] text-white shadow-2xs'
+                      : 'text-gray-600 hover:text-[#073B70]'
+                  }`}
+                >
+                  <span>Annual (Rs. 1,000 / Rs. 2,000)</span>
+                  <span className={`text-[9px] px-1.5 py-0.2 rounded-full ${
+                    billingCycle === 'annual' ? 'bg-white/25 text-white' : 'bg-emerald-100 text-[#1E9E5A]'
+                  }`}>
+                    Save 2 Months
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3 Subscription Packages */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {UPGRADE_PACKAGES.filter((p) => p.id !== 'VERIFIED_YEARLY').map((pkg) => {
                 const isCurrent = currentPlan === pkg.id;
@@ -261,16 +310,27 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
 
                       {/* Pricing Tag */}
                       <div className="pt-2 border-t border-gray-100">
-                        <div className="flex items-baseline gap-1">
+                        <div className="flex items-baseline gap-1.5">
                           <span className="text-2xl font-black text-[#073B70]">
-                            {pkg.price === 0 ? 'Free' : `NPR ${pkg.price.toLocaleString()}`}
+                            {pkg.price === 0 ? 'Free' : `NPR ${getEffectivePrice(pkg).toLocaleString()}`}
                           </span>
-                          {pkg.price > 0 && (
+                          {pkg.price > 0 ? (
                             <span className="text-xs text-gray-500 font-semibold">
-                              /{pkg.period}
+                              /{getEffectivePeriod(pkg)}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-emerald-700 font-bold">
+                              • 3 posts/month
                             </span>
                           )}
                         </div>
+                        {pkg.price > 0 && pkg.annualPrice && (
+                          <span className="text-[10px] font-bold text-[#FF8500] block mt-0.5">
+                            {billingCycle === 'annual'
+                              ? `Or NPR ${pkg.price.toLocaleString()}/month`
+                              : `Annual plan: NPR ${pkg.annualPrice.toLocaleString()}/year (Save 2 months)`}
+                          </span>
+                        )}
                         <p className="text-[11px] text-gray-500 mt-1 leading-snug">
                           {pkg.tagline}
                         </p>
@@ -375,7 +435,7 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
               <div>
                 <strong>Two Ways to Get the Official Verified Badge (✓):</strong>
                 <ul className="list-disc list-inside mt-1 space-y-0.5 text-gray-700 font-medium">
-                  <li><strong>Way 1:</strong> Activate the <strong>VIP Agency / Premium</strong> package (Rs. 2,499/mo) which includes the Verified Badge + 100 slots + top ranking.</li>
+                  <li><strong>Way 1:</strong> Activate the <strong>Premium</strong> package (Rs. 200/mo or Rs. 2,000/yr) which includes the Verified Badge + 100 slots + top ranking.</li>
                   <li><strong>Way 2:</strong> Purchase the standalone <strong>Annual Verified Badge (Rs. 999/yr)</strong> with Government ID verification.</li>
                 </ul>
               </div>
@@ -384,26 +444,55 @@ export const UpgradePackageModal: React.FC<UpgradePackageModalProps> = ({
         ) : (
           /* Step 2: Request Submission Form */
           <form onSubmit={handleSubmitRequest} className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-between">
-              <div>
-                <span className="text-xs text-gray-400 uppercase font-bold block">
-                  Selected Package:
-                </span>
-                <span className="text-base font-black text-[#073B70]">
-                  {selectedPackage.name}
-                </span>
-                <span className="text-xs text-gray-500 block">
-                  {selectedPackage.activeListingsLimit} active posts • {selectedPackage.searchBoost}
-                </span>
+            <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-gray-400 uppercase font-bold block">
+                    Selected Package:
+                  </span>
+                  <span className="text-base font-black text-[#073B70]">
+                    {selectedPackage.name}
+                  </span>
+                  <span className="text-xs text-gray-500 block">
+                    {selectedPackage.activeListingsLimit} {selectedPackage.id === 'FREE' ? 'posts/month' : 'active posts'} • {selectedPackage.searchBoost}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-lg font-black text-[#FF8500]">
+                    NPR {getEffectivePrice(selectedPackage).toLocaleString()}
+                  </span>
+                  <span className="text-xs text-gray-400 block">
+                    /{getEffectivePeriod(selectedPackage)}
+                  </span>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="text-lg font-black text-[#FF8500]">
-                  NPR {selectedPackage.price.toLocaleString()}
-                </span>
-                <span className="text-xs text-gray-400 block">
-                  /{selectedPackage.period}
-                </span>
-              </div>
+
+              {(selectedPackage.id === 'PRO' || selectedPackage.id === 'BUSINESS') && (
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#DDE3EA]">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('monthly')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      billingCycle === 'monthly'
+                        ? 'bg-[#073B70] text-white border-[#073B70]'
+                        : 'bg-white text-gray-700 border-[#DDE3EA] hover:border-[#073B70]'
+                    }`}
+                  >
+                    Monthly: NPR {selectedPackage.price.toLocaleString()}/mo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('annual')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      billingCycle === 'annual'
+                        ? 'bg-[#FF8500] text-white border-[#FF8500]'
+                        : 'bg-white text-gray-700 border-[#DDE3EA] hover:border-[#FF8500]'
+                    }`}
+                  >
+                    Annual: NPR {(selectedPackage.annualPrice ?? selectedPackage.price * 10).toLocaleString()}/yr
+                  </button>
+                </div>
+              )}
             </div>
 
             {selectedPackage.hasVerificationBadge && (

@@ -12,6 +12,9 @@ import {
   Check,
   Clock,
   Briefcase,
+  LocateFixed,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { FilterDropdown, FilterDropdownGroup } from '@/components/FilterDropdown';
 import { useAuth } from '@/context/AuthContext';
@@ -36,6 +39,11 @@ interface FeedLeftSidebarProps {
   onJobTypeFilterChange?: (type: string) => void;
   onResetAllFilters: () => void;
   onOpenUpgradeModal: () => void;
+  hasUserLocation?: boolean;
+  detectedCityLabel?: string | null;
+  isLocating?: boolean;
+  onRequestLocation?: () => void;
+  onClearLocation?: () => void;
 }
 
 const THOUGHT_CATEGORIES = [
@@ -66,6 +74,11 @@ export const FeedLeftSidebar: React.FC<FeedLeftSidebarProps> = ({
   onJobTypeFilterChange,
   onResetAllFilters,
   onOpenUpgradeModal,
+  hasUserLocation = false,
+  detectedCityLabel = null,
+  isLocating = false,
+  onRequestLocation,
+  onClearLocation,
 }) => {
   const { user, openAuthModal } = useAuth();
   const [openDropdown, setOpenDropdown] = useState<'city' | 'commission' | 'category' | 'shift' | 'jobType' | null>(null);
@@ -121,6 +134,42 @@ export const FeedLeftSidebar: React.FC<FeedLeftSidebarProps> = ({
             </button>
           )}
         </div>
+
+        {/* Nearest Location Quick Action */}
+        {onRequestLocation && (
+          <div className="p-2.5 rounded-2xl bg-[#F8FBFF] border border-[#DCE6F5] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={isLocating}
+              onClick={onRequestLocation}
+              className="flex items-center gap-1.5 text-left text-xs font-bold text-[#073B70] hover:text-[#FF8500] transition cursor-pointer min-w-0 flex-1"
+            >
+              {isLocating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF8500] shrink-0" />
+              ) : (
+                <LocateFixed className={`w-3.5 h-3.5 shrink-0 ${hasUserLocation ? 'text-[#1E9E5A]' : 'text-[#FF8500]'}`} />
+              )}
+              <span className="truncate">
+                {isLocating
+                  ? 'Detecting location...'
+                  : hasUserLocation
+                  ? `Nearest (${detectedCityLabel || currentCountry})`
+                  : 'Show Nearest to Me'}
+              </span>
+            </button>
+            {hasUserLocation && onClearLocation && (
+              <button
+                type="button"
+                onClick={onClearLocation}
+                title="Clear location filter"
+                aria-label="Clear location"
+                className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* City Selector */}
         <div>

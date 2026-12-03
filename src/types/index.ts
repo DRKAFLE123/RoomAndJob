@@ -109,6 +109,8 @@ export interface Listing {
   city: string;
   area: string;
   landmark?: string;
+  latitude?: number;
+  longitude?: number;
   images: string[];
   posterId?: string;
   posterName: string;
@@ -146,7 +148,7 @@ export interface Listing {
   commentsCount: number;
   savesCount?: number;
   isUnavailable?: boolean;
-  status?: 'ACTIVE' | 'TAKEN' | 'EXPIRED' | string;
+  status?: 'ACTIVE' | 'PAUSED' | 'TAKEN' | 'EXPIRED' | 'UNDER_REVIEW' | string;
 }
 
 export interface SponsoredBanner {
@@ -176,7 +178,8 @@ export interface UpgradePackage {
   id: PackageTier;
   name: string;
   tagline: string;
-  price: number; // in NPR
+  price: number; // Monthly price in NPR (or one-time annual for VERIFIED_YEARLY)
+  annualPrice?: number; // Optional discounted annual price in NPR
   period: 'free' | 'month' | 'year';
   activeListingsLimit: number;
   maxCommissionPercent: number;
@@ -199,6 +202,7 @@ export interface UpgradeRequest {
   userRole?: 'person' | 'agency';
   currentPlan: PackageTier;
   requestedPackage: PackageTier;
+  billingCycle?: 'monthly' | 'annual';
   amount: number;
   paymentMethod?: 'eSewa' | 'Khalti' | 'Bank Transfer' | 'Direct / Cash';
   paymentReference?: string;

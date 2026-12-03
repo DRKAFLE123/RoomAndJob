@@ -16,7 +16,13 @@ import { Footer } from '@/components/Footer';
 import { useAuth } from '@/context/AuthContext';
 import { Listing } from '@/types';
 import { buildSeoPath, parseSeoPath } from '@/utils/seoUrl';
-import { generatePosterImage } from '@/lib/generatePosterImage';
+import { mapApiPostToListing } from '@/lib/postMapper';
+import {
+  detectCountryFromTimezone,
+  GeoCoords,
+  getListingDistanceKm,
+  resolveCountryAndCityFromCoords,
+} from '@/lib/geoUtils';
 import { 
   ShieldAlert, 
   Coins, 
@@ -27,7 +33,9 @@ import {
   ChevronDown,
   X,
   Search,
-  Check
+  Check,
+  LocateFixed,
+  Loader2
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -67,6 +75,11 @@ export default function HomePage() {
   const [isLoadingFeed, setIsLoadingFeed] = useState<boolean>(true);
   const [visibleCount, setVisibleCount] = useState<number>(10);
   const [showTrustBanner, setShowTrustBanner] = useState<boolean>(true);
+  const [userCoords, setUserCoords] = useState<GeoCoords | null>(null);
+  const [detectedCityLabel, setDetectedCityLabel] = useState<string | null>(null);
+  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [locationBannerDismissed, setLocationBannerDismissed] = useState<boolean>(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -74,8 +87,59 @@ export default function HomePage() {
       if (localStorage.getItem('roomandjob_hide_trust_banner') === 'true') {
         setShowTrustBanner(false);
       }
+      if (localStorage.getItem('roomandjob_hide_loc_banner') === 'true') {
+        setLocationBannerDismissed(true);
+      }
       if (new URLSearchParams(window.location.search).get('search') === '1') {
         setIsSearchActive(true);
+      }
+
+      // Restore cached device GPS coordinates for this session
+      try {
+        const cachedCoords = sessionStorage.getItem('roomandjob_user_coords');
+        if (cachedCoords) {
+          const parsed = JSON.parse(cachedCoords);
+          if (typeof parsed?.lat === 'number' && typeof parsed?.lng === 'number') {
+            setUserCoords({ lat: parsed.lat, lng: parsed.lng });
+            if (typeof parsed.city === 'string') setDetectedCityLabel(parsed.city);
+            setSortBy('nearest');
+          }
+        }
+      } catch {}
+
+      // Automatic countrywide filter on initial entry when no explicit SEO path or manual override exists
+      const pathSegments = window.location.pathname.split('/').filter(Boolean);
+      const savedManualCountry = localStorage.getItem('roomandjob_country');
+
+      if (pathSegments.length === 0) {
+        if (
+          savedManualCountry === 'Nepal' ||
+          savedManualCountry === 'India' ||
+          savedManualCountry === 'South Korea' ||
+          savedManualCountry === 'Japan'
+        ) {
+          setCurrentCountry(savedManualCountry);
+        } else {
+          const tzCountry = detectCountryFromTimezone();
+          if (tzCountry) {
+            setCurrentCountry(tzCountry);
+            setSelectedCity('All Cities');
+          }
+
+          fetch('/api/location/detect')
+            .then((r) => r.json())
+            .then((geo) => {
+              if (geo?.country && !localStorage.getItem('roomandjob_country')) {
+                setCurrentCountry(geo.country);
+                setSelectedCity('All Cities');
+                const targetPath = buildSeoPath({ country: geo.country, tab: 'all' });
+                if (window.location.pathname === '/' && targetPath !== '/') {
+                  window.history.replaceState({ country: geo.country, tab: 'all' }, '', targetPath);
+                }
+              }
+            })
+            .catch(() => {});
+        }
       }
     }
   }, []);
@@ -103,6 +167,68 @@ export default function HomePage() {
       );
     }
   }, []);
+
+  // Request GPS location access -> auto-select country filter + sort nearest
+  const handleRequestLocation = useCallback(() => {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('Location access is not supported by your browser.');
+      return;
+    }
+
+    setLocationError(null);
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: GeoCoords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        const resolved = resolveCountryAndCityFromCoords(coords.lat, coords.lng);
+        setUserCoords(coords);
+        setIsLocating(false);
+        setLocationBannerDismissed(true);
+
+        if (resolved) {
+          setCurrentCountry(resolved.country);
+          setSelectedCity('All Cities');
+          setSelectedCategory('');
+          setDetectedCityLabel(resolved.nearestCity);
+          localStorage.setItem('roomandjob_country', resolved.country);
+          syncUrl(resolved.country, activeTab, 'All Cities', '');
+
+          try {
+            sessionStorage.setItem(
+              'roomandjob_user_coords',
+              JSON.stringify({ lat: coords.lat, lng: coords.lng, city: resolved.nearestCity })
+            );
+          } catch {}
+        }
+
+        setSortBy('nearest');
+      },
+      (err) => {
+        setIsLocating(false);
+        setLocationError(
+          err?.code === 1
+            ? 'Location permission denied. You can still choose your country & city manually.'
+            : 'Could not detect device location right now.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  }, [activeTab, syncUrl]);
+
+  const handleClearLocation = useCallback(() => {
+    setUserCoords(null);
+    setDetectedCityLabel(null);
+    setLocationError(null);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('roomandjob_user_coords');
+    }
+    if (sortBy === 'nearest') {
+      setSortBy('newest');
+    }
+  }, [sortBy]);
 
   // When country changes, reset city filter to All Cities and persist
   const handleCountryChange = (country: string) => {
@@ -153,103 +279,10 @@ export default function HomePage() {
     async function fetchLivePosts() {
       try {
         setIsLoadingFeed(true);
-        const res = await fetch('/api/posts');
+        const res = await fetch('/api/posts', { cache: 'no-store' });
         const data = await res.json();
         if (data.posts && data.posts.length > 0) {
-          const formattedPosts: Listing[] = data.posts.map((p: any) => {
-            const listingType = p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room';
-            const hasImages = Array.isArray(p.images) && p.images.length > 0;
-            const resolvedPosterType =
-              p.posterType || p.poster?.posterRole || (p.poster?.role === 'AGENCY' ? 'agency' : 'person');
-            const resolvedImages = hasImages
-              ? p.images
-              : listingType === 'job'
-              ? [
-                  generatePosterImage({
-                    type: 'JOB',
-                    category: p.category,
-                    title: p.title,
-                    price: p.price,
-                    pricePeriod: p.pricePeriod || 'month',
-                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                    remarks: p.description || '',
-                    posterName: p.poster?.name || 'Verified Employer',
-                    posterType: resolvedPosterType,
-                    vacancies: p.vacancies || 1,
-                    jobType: p.jobType,
-                    workingHours: p.workingHours,
-                    is24Hours: Boolean(p.is24Hours),
-                    hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-                    country: p.country || 'Nepal',
-                    deadline: p.deadline
-                      ? new Date(p.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                      : undefined,
-                  }),
-                ]
-              : listingType === 'room'
-              ? [
-                  generatePosterImage({
-                    type: 'ROOM',
-                    category: p.category,
-                    title: p.title,
-                    price: p.price,
-                    pricePeriod: p.pricePeriod || 'month',
-                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                    remarks: p.description || '',
-                    posterName: p.poster?.name || 'Verified Owner',
-                    posterType: resolvedPosterType,
-                    country: p.country || 'Nepal',
-                  }),
-                ]
-              : [];
-
-            return {
-              id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
-              type: listingType,
-              title: p.title,
-              category: p.category,
-              price: p.price,
-              pricePeriod: p.pricePeriod || 'month',
-              commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
-              commissionPercent: p.commissionPercent ?? 0,
-              country: p.country || 'Nepal',
-              city: p.district || 'Kathmandu',
-              area: p.area,
-              landmark: p.landmark,
-              images: resolvedImages,
-              posterId: p.poster?.id || p.posterId,
-              posterName: p.poster?.name || 'Verified User',
-              posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
-              posterType: resolvedPosterType,
-              posterPhone: p.poster?.phone || '',
-              isStudentVerified: p.poster?.isStudentVerified,
-              isPhoneVerified: p.poster?.isPhoneVerified ?? true,
-              posterRating: p.poster?.rating ?? 0,
-              dealsCompleted: p.poster?.dealsCompleted ?? 0,
-              createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : 'Recently',
-              facilities: p.facilities || [],
-              jobType: p.jobType,
-              workingHours: p.workingHours,
-              vacancies: p.vacancies,
-              deadline: p.deadline,
-              is24Hours: Boolean(p.is24Hours),
-              hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-              requirements: p.requirements,
-              whoCanRent: p.whoCanRent,
-              videoUrl: p.videoUrl,
-              videoPlatform: p.videoPlatform,
-              remarks: p.remarks,
-              thoughtContent: p.thoughtContent || p.description,
-              thoughtCategory: p.thoughtCategory || p.category,
-              hasAutoGeneratedPoster: p.hasAutoGeneratedPoster || !hasImages,
-              likesCount: p.likesCount ?? 0,
-              commentsCount: p.commentsCount ?? 0,
-              savesCount: p.savesCount ?? 0,
-              isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
-              status: p.status || 'ACTIVE',
-            };
-          });
-
+          const formattedPosts: Listing[] = data.posts.map((p: any) => mapApiPostToListing(p));
           setAllListings(formattedPosts);
         } else {
           setAllListings([]);
@@ -358,7 +391,20 @@ export default function HomePage() {
     }
   };
 
-  // Filter & Sort listings based on Country, City, Tab, Search query, Category, Verified, and Price Sort
+  // Precompute distances when user location is active
+  const listingDistances = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!userCoords) return map;
+    for (const item of allListings) {
+      const dist = getListingDistanceKm(userCoords, item);
+      if (typeof dist === 'number' && Number.isFinite(dist)) {
+        map.set(item.id, dist);
+      }
+    }
+    return map;
+  }, [allListings, userCoords]);
+
+  // Filter & Sort listings based on Country, City, Tab, Search query, Category, Verified, and Price / Nearest Sort
   const filteredListings = useMemo(() => {
     const list = allListings.filter((item) => {
       // Country matching
@@ -449,6 +495,11 @@ export default function HomePage() {
 
     // Apply Sorting
     return list.sort((a, b) => {
+      if (sortBy === 'nearest' && userCoords) {
+        const distA = listingDistances.get(a.id) ?? Number.POSITIVE_INFINITY;
+        const distB = listingDistances.get(b.id) ?? Number.POSITIVE_INFINITY;
+        if (distA !== distB) return distA - distB;
+      }
       if (sortBy === 'price_asc') {
         return a.price - b.price;
       }
@@ -460,7 +511,7 @@ export default function HomePage() {
       }
       return 0; // default newest
     });
-  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, committedSearchQuery, verifiedOnly, commissionFilter, jobShiftFilter, jobTypeFilter, sortBy]);
+  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, committedSearchQuery, verifiedOnly, commissionFilter, jobShiftFilter, jobTypeFilter, sortBy, userCoords, listingDistances]);
 
   // Country-level tab counts for Left Sidebar
   const tabCounts = useMemo(() => {
@@ -670,6 +721,11 @@ export default function HomePage() {
               onJobTypeFilterChange={setJobTypeFilter}
               onResetAllFilters={handleResetAllFilters}
               onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+              hasUserLocation={Boolean(userCoords)}
+              detectedCityLabel={detectedCityLabel}
+              isLocating={isLocating}
+              onRequestLocation={handleRequestLocation}
+              onClearLocation={handleClearLocation}
             />
           </div>
 
@@ -705,7 +761,64 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Feed Header with Result Count & Active Region on Left, Sorting Option on Right */}
+            {/* Friendly Location Permission Card (asks user cleanly to unlock nearest & automatic country filter) */}
+            {!userCoords && !locationBannerDismissed && !isSearchMode && (
+              <div className="mb-3 sm:mb-4 p-3 sm:p-3.5 rounded-2xl bg-white border border-[#CFE0F5] shadow-xs flex items-center justify-between gap-2.5 animate-in fade-in">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#EEF4FF] border border-[#CFE0FC] text-[#073B70] flex items-center justify-center shrink-0">
+                    <LocateFixed className="w-4 h-4 text-[#FF8500]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[#073B70] leading-tight">
+                      Find nearest rooms &amp; jobs around you
+                    </p>
+                    <p className="text-[11px] text-gray-500 leading-snug mt-0.5 truncate sm:whitespace-normal">
+                      Allow location to auto-select your country &amp; sort closest listings first.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isLocating}
+                    onClick={handleRequestLocation}
+                    className="px-3 py-1.5 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-[11px] font-bold flex items-center gap-1 shadow-2xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isLocating && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span>{isLocating ? 'Locating...' : 'Allow Location'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationBannerDismissed(true);
+                      if (typeof window !== 'undefined') {
+                        localStorage.setItem('roomandjob_hide_loc_banner', 'true');
+                      }
+                    }}
+                    title="Dismiss location prompt"
+                    aria-label="Not now"
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {locationError && (
+              <div className="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900 flex items-center justify-between gap-2">
+                <span>{locationError}</span>
+                <button
+                  type="button"
+                  onClick={() => setLocationError(null)}
+                  className="text-amber-700 hover:text-amber-950 p-0.5 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Feed Header with Result Count & Active Region on Left, Nearest + Sorting Option on Right */}
             <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <h1 className="text-sm sm:text-lg font-black text-[#263445] whitespace-nowrap shrink-0">
@@ -722,69 +835,112 @@ export default function HomePage() {
                 </span>
               </div>
 
-              {/* Responsive Sorting Dropdown on Right Side */}
-              <div className="relative flex-shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {/* Quick Nearest Toggle Pill */}
                 <button
                   type="button"
-                  onClick={() => setIsSortOpen((prev) => !prev)}
-                  aria-expanded={isSortOpen}
-                  aria-label="Sort listings"
-                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-2xs cursor-pointer ${
-                    isSortOpen
-                      ? 'bg-white border-[#073B70] text-[#073B70] ring-2 ring-[#073B70]/10'
+                  disabled={isLocating}
+                  onClick={() => {
+                    if (userCoords) {
+                      setSortBy((prev) => (prev === 'nearest' ? 'newest' : 'nearest'));
+                    } else {
+                      handleRequestLocation();
+                    }
+                  }}
+                  title={userCoords ? 'Toggle sorting by nearest distance' : 'Use GPS location to show nearest'}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition shadow-2xs cursor-pointer ${
+                    userCoords && sortBy === 'nearest'
+                      ? 'bg-emerald-50 border-emerald-300 text-[#1E9E5A]'
                       : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-[#073B70]'
                   }`}
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5 text-[#073B70] shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
-                    {sortBy === 'price_asc' ? 'Low-High' : sortBy === 'price_desc' ? 'High-Low' : sortBy === 'popular' ? 'Popular' : 'Newest'}
+                  {isLocating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF8500]" />
+                  ) : (
+                    <LocateFixed className={`w-3.5 h-3.5 ${userCoords && sortBy === 'nearest' ? 'text-[#1E9E5A]' : 'text-[#FF8500]'}`} />
+                  )}
+                  <span className="hidden xs:inline sm:inline">
+                    {userCoords && sortBy === 'nearest' ? 'Nearest' : 'Near Me'}
                   </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-[#073B70] shrink-0 transition-transform duration-200 ${
-                      isSortOpen ? 'rotate-180' : 'opacity-70'
-                    }`}
-                  />
                 </button>
 
-                {isSortOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-20"
-                      onClick={() => setIsSortOpen(false)}
+                {/* Responsive Sorting Dropdown on Right Side */}
+                <div className="relative flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsSortOpen((prev) => !prev)}
+                    aria-expanded={isSortOpen}
+                    aria-label="Sort listings"
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-2xs cursor-pointer ${
+                      isSortOpen
+                        ? 'bg-white border-[#073B70] text-[#073B70] ring-2 ring-[#073B70]/10'
+                        : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-[#073B70]'
+                    }`}
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[#073B70] shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
+                      {sortBy === 'nearest'
+                        ? 'Nearest'
+                        : sortBy === 'price_asc'
+                        ? 'Low-High'
+                        : sortBy === 'price_desc'
+                        ? 'High-Low'
+                        : sortBy === 'popular'
+                        ? 'Popular'
+                        : 'Newest'}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[#073B70] shrink-0 transition-transform duration-200 ${
+                        isSortOpen ? 'rotate-180' : 'opacity-70'
+                      }`}
                     />
-                    <div className="absolute right-0 mt-2 w-48 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-[#DDE3EA] py-1.5 z-30 animate-in fade-in zoom-in-95">
-                      <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400 border-b border-gray-100 mb-1">
-                        Sort Feed By
+                  </button>
+
+                  {isSortOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-20"
+                        onClick={() => setIsSortOpen(false)}
+                      />
+                      <div className="absolute right-0 mt-2 w-48 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-[#DDE3EA] py-1.5 z-30 animate-in fade-in zoom-in-95">
+                        <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400 border-b border-gray-100 mb-1">
+                          Sort Feed By
+                        </div>
+                        {[
+                          { value: 'nearest' as SortOption, label: 'Nearest First (GPS)' },
+                          { value: 'newest' as SortOption, label: 'Newest First' },
+                          { value: 'price_asc' as SortOption, label: 'Price: Low to High' },
+                          { value: 'price_desc' as SortOption, label: 'Price: High to Low' },
+                          { value: 'popular' as SortOption, label: 'Most Popular' },
+                        ].map((opt) => {
+                          const isSelected = sortBy === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                if (opt.value === 'nearest' && !userCoords) {
+                                  handleRequestLocation();
+                                } else {
+                                  setSortBy(opt.value);
+                                }
+                                setIsSortOpen(false);
+                              }}
+                              className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#073B70]/10 text-[#073B70] font-black'
+                                  : 'text-[#263445] hover:bg-[#F2F5F9] font-semibold'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#073B70] shrink-0" />}
+                            </button>
+                          );
+                        })}
                       </div>
-                      {[
-                        { value: 'newest' as SortOption, label: 'Newest First' },
-                        { value: 'price_asc' as SortOption, label: 'Price: Low to High' },
-                        { value: 'price_desc' as SortOption, label: 'Price: High to Low' },
-                        { value: 'popular' as SortOption, label: 'Most Popular' },
-                      ].map((opt) => {
-                        const isSelected = sortBy === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => {
-                              setSortBy(opt.value);
-                              setIsSortOpen(false);
-                            }}
-                            className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#073B70]/10 text-[#073B70] font-black'
-                                : 'text-[#263445] hover:bg-[#F2F5F9] font-semibold'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-[#073B70] shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -794,13 +950,28 @@ export default function HomePage() {
                 {visibleListings.map((listing, idx) => {
                   const showSliderAd = !isSearchMode && (idx === 3 || (idx > 3 && (idx - 3) % 5 === 0));
                   const adSlotIndex = idx === 3 ? 0 : Math.floor((idx - 3) / 5);
+                  const distKm = listingDistances.get(listing.id) ?? null;
 
                   return (
                     <React.Fragment key={listing.id}>
                       {listing.type === 'thought' ? (
-                        <ThoughtCard thought={listing} fullBleedMobile />
+                        <ThoughtCard
+                          thought={listing}
+                          fullBleedMobile
+                          distanceKm={distKm}
+                          onRemoveListing={(id) =>
+                            setAllListings((prev) => prev.filter((item) => item.id !== id))
+                          }
+                        />
                       ) : (
-                        <ListingCard listing={listing} fullBleedMobile />
+                        <ListingCard
+                          listing={listing}
+                          fullBleedMobile
+                          distanceKm={distKm}
+                          onRemoveListing={(id) =>
+                            setAllListings((prev) => prev.filter((item) => item.id !== id))
+                          }
+                        />
                       )}
                       {showSliderAd && (
                         <InFeedAdSlider

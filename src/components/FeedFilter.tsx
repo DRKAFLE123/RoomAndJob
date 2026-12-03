@@ -32,7 +32,7 @@ import { getListingDetailUrl } from '@/utils/seoUrl';
 
 export { CITIES_BY_COUNTRY };
 
-export type SortOption = 'newest' | 'price_asc' | 'price_desc' | 'popular';
+export type SortOption = 'nearest' | 'newest' | 'price_asc' | 'price_desc' | 'popular';
 
 interface FeedFilterProps {
   currentCountry: string;
@@ -744,7 +744,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="relative w-12 h-12 rounded-xl bg-gray-100 overflow-hidden shrink-0 border border-gray-200">
-                                {item.images?.[0] ? (
+                                {item.type !== 'job' && item.images?.[0] && !item.images[0].startsWith('data:image/svg+xml') ? (
                                   <Image
                                     src={item.images[0]}
                                     alt={item.title}
@@ -754,7 +754,7 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                                     className="object-cover group-hover:scale-105 transition duration-200 pointer-events-none"
                                   />
                                 ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                  <div className={`w-full h-full flex items-center justify-center ${item.type === 'job' ? 'bg-[#073B70]/10 text-[#073B70]' : 'text-gray-400'}`}>
                                     {item.type === 'room' ? <Home className="w-5 h-5" /> : <Briefcase className="w-5 h-5" />}
                                   </div>
                                 )}

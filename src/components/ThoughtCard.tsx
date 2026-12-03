@@ -19,18 +19,29 @@ import {
   Bookmark,
   Check,
   Sofa,
-  Home
+  Home,
+  EyeOff,
+  Trash2
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { formatCompactTime } from '@/components/ListingCard';
 import { getListingDetailUrl } from '@/utils/seoUrl';
+import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
+import { formatDistanceLabel } from '@/lib/geoUtils';
 
 interface ThoughtCardProps {
   thought: Listing;
   fullBleedMobile?: boolean;
+  distanceKm?: number | null;
+  onRemoveListing?: (listingId: string) => void;
 }
 
-export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobile = false }) => {
+export const ThoughtCard: React.FC<ThoughtCardProps> = ({
+  thought,
+  fullBleedMobile = false,
+  distanceKm = null,
+  onRemoveListing,
+}) => {
   const { user, openAuthModal } = useAuth();
 
   const [liked, setLiked] = useState(false);
@@ -39,6 +50,59 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [imgRatio, setImgRatio] = useState<number | null>(null);
+  const [isManagingPost, setIsManagingPost] = useState(false);
+
+  const isOwnerOrAdmin = Boolean(
+    user &&
+      ((user.id && thought.posterId && user.id === thought.posterId) ||
+        (user.phone && thought.posterPhone && user.phone === thought.posterPhone) ||
+        user.role === 'ADMIN')
+  );
+
+  const handleUnlistThought = async () => {
+    if (isManagingPost) return;
+    setIsManagingPost(true);
+    try {
+      const res = await fetch(`/api/posts/${thought.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PAUSED' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastMsg(data.error || 'Could not unlist thought.');
+        setTimeout(() => setToastMsg(null), 3000);
+        return;
+      }
+      onRemoveListing?.(thought.id);
+    } catch {
+      setToastMsg('Network error unlisting thought.');
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setIsManagingPost(false);
+    }
+  };
+
+  const handleDeleteThought = async () => {
+    if (isManagingPost) return;
+    if (!confirm(`Permanently delete "${thought.title}"? This cannot be undone.`)) return;
+    setIsManagingPost(true);
+    try {
+      const res = await fetch(`/api/posts/${thought.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastMsg(data.error || 'Could not delete thought.');
+        setTimeout(() => setToastMsg(null), 3000);
+        return;
+      }
+      onRemoveListing?.(thought.id);
+    } catch {
+      setToastMsg('Network error deleting thought.');
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setIsManagingPost(false);
+    }
+  };
 
   const [comments, setComments] = useState<ListingComment[]>(
     thought.comments && thought.comments.length > 0 ? thought.comments : []
@@ -171,24 +235,28 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
         )}
 
         <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-3.5">
-          {/* 1. AUTHOR & POST INFO HEADER */}
-          <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2.5 sm:pb-3">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#073B70] to-[#1E9E5A] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+          {/* 1. AUTHOR & POST INFO HEADER (Facebook-style 40px colored avatar + compact inline meta) */}
+          <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5 sm:pb-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div
+                className={`w-10 h-10 rounded-full text-white font-black text-[15px] flex items-center justify-center shrink-0 overflow-hidden shadow-xs ring-2 ring-white ${
+                  thought.posterAvatar ? 'bg-[#E2E8F0]' : getAvatarGradientClass(thought.posterName)
+                }`}
+              >
                 {thought.posterAvatar ? (
                   <img
-                    src={thought.posterAvatar}
+                    src={getOptimizedImageUrl(thought.posterAvatar, 120)}
                     alt={thought.posterName}
                     className="w-full h-full rounded-full object-cover"
                   />
                 ) : (
-                  <span>{thought.posterName.charAt(0)}</span>
+                  <span>{thought.posterName.charAt(0).toUpperCase()}</span>
                 )}
               </div>
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-extrabold text-xs sm:text-sm text-[#263445] truncate block">
+              <div className="min-w-0 flex flex-col justify-center">
+                <div className="flex items-center gap-1 flex-wrap leading-none">
+                  <span className="font-bold text-[12px] sm:text-[13px] leading-tight text-[#263445] truncate block">
                     {thought.posterName}
                   </span>
 
@@ -199,7 +267,7 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
                         ? 'A = Agency / Broker'
                         : 'P = Person / Individual'
                     }
-                    className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-black cursor-help shrink-0 ${
+                    className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full text-[9px] font-black cursor-help shrink-0 ${
                       thought.posterType === 'agency'
                         ? 'bg-blue-100 text-[#073B70] border border-blue-200'
                         : 'bg-gray-100 text-gray-700 border border-gray-200'
@@ -212,20 +280,25 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
                   {(thought.posterPlan === 'BUSINESS' || thought.isBadgeVerified) && (
                     <span
                       title={thought.posterPlan === 'BUSINESS' ? 'Official Verified Agency / Premium Poster' : 'Official Verified Identity (Annual Rs. 999/yr Verified)'}
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md text-[9px] font-black bg-blue-50 text-[#073B70] border border-blue-200 shadow-2xs"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[8px] font-black bg-blue-50 text-[#073B70] border border-blue-200 leading-none"
                     >
-                      <ShieldCheck className="w-3 h-3 text-[#1E9E5A]" />
+                      <ShieldCheck className="w-2.5 h-2.5 text-[#1E9E5A]" />
                       <span>Verified</span>
                     </span>
                   )}
                 </div>
 
-                {/* Subtitle: Location & Time */}
-                <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5 min-w-0">
+                {/* Subtitle: Location, Distance & Time */}
+                <div className="flex items-center gap-1 text-[10px] leading-tight text-gray-500 mt-0.5 min-w-0">
                   <span className="flex items-center gap-0.5 font-medium text-gray-600 truncate">
-                    <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
+                    <MapPin className="w-2.5 h-2.5 text-[#FF8500] shrink-0" />
                     <span className="truncate">{thought.area}, {thought.city}</span>
                   </span>
+                  {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
+                    <span className="text-[9px] font-extrabold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1 rounded shrink-0">
+                      {formatDistanceLabel(distanceKm)}
+                    </span>
+                  )}
                   <span className="shrink-0">•</span>
                   <span className="text-gray-400 font-medium shrink-0">
                     {formatCompactTime(thought.createdAt)}
@@ -254,24 +327,29 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
 
           {/* 3. OPTIONAL MEDIA OR ACCENT CALLOUT */}
           {thought.images && thought.images.length > 0 ? (() => {
-            const isExtreme = imgRatio !== null && (imgRatio < 0.68 || imgRatio > 2.4);
+            const optimizedSrc = getOptimizedImageUrl(thought.images[0], 900);
+            const frameMode = getPhotoFrameMode(imgRatio);
             return (
               <div
-                className={`relative -mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden bg-[#F2F5F9] border-y sm:border border-gray-200 flex items-center justify-center ${
-                  isExtreme ? 'h-[320px] sm:h-[400px]' : ''
+                className={`relative -mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden bg-[#EDF2F7] border-y sm:border border-gray-200 flex items-center justify-center ${
+                  frameMode === 'contain' ? 'h-[300px] sm:h-[380px]' : ''
                 }`}
               >
-                {isExtreme && (
+                {frameMode === 'contain' && (
                   <img
-                    src={thought.images[0]}
+                    src={optimizedSrc}
                     alt=""
                     aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none select-none"
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 pointer-events-none select-none"
                   />
                 )}
                 <img
-                  src={thought.images[0]}
+                  src={optimizedSrc}
                   alt={thought.title}
+                  loading="lazy"
+                  decoding="async"
                   onLoad={(e) => {
                     const el = e.currentTarget;
                     if (el.naturalWidth && el.naturalHeight) {
@@ -279,8 +357,8 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
                     }
                   }}
                   className={
-                    isExtreme
-                      ? 'relative z-[1] w-full h-full object-contain p-0.5'
+                    frameMode === 'contain'
+                      ? 'relative z-[1] w-full h-full object-contain p-1'
                       : 'relative z-[1] w-full h-auto max-h-[380px] sm:max-h-[460px] object-cover group-hover:scale-[1.01] transition duration-300 block'
                   }
                 />
@@ -347,6 +425,30 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({ thought, fullBleedMobi
             >
               <Share2 className="w-4 h-4" />
             </button>
+
+            {isOwnerOrAdmin && (
+              <div className="flex items-center gap-1 pl-1 border-l border-gray-200">
+                <button
+                  type="button"
+                  disabled={isManagingPost}
+                  onClick={handleUnlistThought}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                  title="Unlist from Live Feed"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Unlist</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isManagingPost}
+                  onClick={handleDeleteThought}
+                  className="p-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition cursor-pointer disabled:opacity-50"
+                  title="Delete thought permanently"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

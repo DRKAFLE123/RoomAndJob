@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { generatePosterImage } from '@/lib/generatePosterImage';
+import { getCoordsForLocation } from '@/lib/geoUtils';
+
+export const dynamic = 'force-dynamic';
 
 const PLAN_LIMITS = {
   FREE: 3,
@@ -24,11 +26,23 @@ export async function GET(req: NextRequest) {
     const area = searchParams.get('area');
     const category = searchParams.get('category');
     const verifiedOnly = searchParams.get('verifiedOnly') === 'true';
+    const mine = searchParams.get('mine') === 'true';
     const q = searchParams.get('q');
 
-    const where: any = {
-      status: 'ACTIVE',
-    };
+    const where: any = {};
+
+    if (mine) {
+      const session = await getSession();
+      if (!session) {
+        return NextResponse.json({ error: 'Authentication required to fetch your posts.' }, { status: 401 });
+      }
+      where.OR = [
+        { posterId: session.userId },
+        ...(session.phone ? [{ poster: { phone: session.phone } }] : []),
+      ];
+    } else {
+      where.status = 'ACTIVE';
+    }
 
     if (type && (type.toUpperCase() === 'ROOM' || type.toUpperCase() === 'JOB' || type.toUpperCase() === 'THOUGHT')) {
       where.type = type.toUpperCase();
@@ -71,6 +85,8 @@ export async function GET(req: NextRequest) {
               phone: true,
               role: true,
               posterRole: true,
+              plan: true,
+              avatarUrl: true,
               isStudentVerified: true,
               isPhoneVerified: true,
               rating: true,
@@ -131,6 +147,8 @@ export async function POST(req: NextRequest) {
       ward,
       area,
       landmark,
+      latitude,
+      longitude,
       requirements,
       remarks,
       posterType,
@@ -165,8 +183,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please enter a valid price.' }, { status: 400 });
     }
 
-    // Check Plan Limits & Tiered Commission Caps
-    const userPlan = (session.plan as 'FREE' | 'PRO' | 'BUSINESS') || 'FREE';
+    // Check live Plan Limits & Tiered Commission Caps from database
+    let livePlan = session.plan;
+    try {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { plan: true },
+      });
+      if (dbUser?.plan) livePlan = dbUser.plan;
+    } catch {}
+    const userPlan = (livePlan as 'FREE' | 'PRO' | 'BUSINESS') || 'FREE';
     const maxCommissionAllowed = COMMISSION_CAPS[userPlan] || 15;
 
     if (numCommissionPercent > maxCommissionAllowed) {
@@ -179,24 +205,44 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check active post limit
+    // Check plan quota: Free tier allows 3 posts per month; Pro & Premium check active slots
     try {
-      const activeCount = await prisma.post.count({
-        where: {
-          posterId: session.userId,
-          status: 'ACTIVE',
-        },
-      });
-
       const maxPostsAllowed = PLAN_LIMITS[userPlan] || 3;
-      if (activeCount >= maxPostsAllowed) {
-        return NextResponse.json(
-          {
-            error: `You have reached your ${userPlan} plan limit of ${maxPostsAllowed} active posts. Mark an older post as taken or upgrade to Pro to post more.`,
-            limitReached: true,
+      if (userPlan === 'FREE') {
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const monthlyCount = await prisma.post.count({
+          where: {
+            posterId: session.userId,
+            createdAt: { gte: thirtyDaysAgo },
           },
-          { status: 403 }
-        );
+        });
+
+        if (monthlyCount >= maxPostsAllowed) {
+          return NextResponse.json(
+            {
+              error: `You have reached your Free tier limit of ${maxPostsAllowed} posts per month. Upgrade to Pro (NPR 100/mo or NPR 1,000/yr) or Premium (NPR 200/mo or NPR 2,000/yr) to post more.`,
+              limitReached: true,
+            },
+            { status: 403 }
+          );
+        }
+      } else {
+        const activeCount = await prisma.post.count({
+          where: {
+            posterId: session.userId,
+            status: 'ACTIVE',
+          },
+        });
+
+        if (activeCount >= maxPostsAllowed) {
+          return NextResponse.json(
+            {
+              error: `You have reached your ${userPlan} plan limit of ${maxPostsAllowed} active posts. Unlist or mark an older post as taken, or upgrade to Premium.`,
+              limitReached: true,
+            },
+            { status: 403 }
+          );
+        }
       }
     } catch (countErr) {
       console.warn('[Post Count Check]', countErr);
@@ -207,45 +253,13 @@ export async function POST(req: NextRequest) {
     const parsedDeadline = deadline ? new Date(deadline) : null;
     const validDeadline = parsedDeadline && !isNaN(parsedDeadline.getTime()) ? parsedDeadline : null;
 
-    // Ensure JOB without uploaded photos gets a Job Opening poster (never a bedroom photo)
-    let resolvedImages: string[] = Array.isArray(images) ? images.filter(Boolean) : [];
-    let resolvedHasAutoPoster = Boolean(body.hasAutoGeneratedPoster);
+    // Real uploaded images allowed for Rooms, Thoughts, and Photo-Mode Jobs (SVG posters rejected).
+    let resolvedImages: string[] = Array.isArray(images)
+      ? images.filter((src: string) => Boolean(src) && !String(src).startsWith('data:image/svg+xml'))
+      : [];
+    let resolvedHasAutoPoster = false;
 
-    if (isJob && resolvedImages.length === 0) {
-      const posterUri = generatePosterImage({
-        type: 'JOB',
-        category,
-        title,
-        price: numPrice,
-        pricePeriod,
-        location: `${area}, ${district}`,
-        remarks: requirements || description || '',
-        posterName: session.name || 'Verified Employer',
-        posterType: posterType || 'person',
-        vacancies: Number(vacancies) || 1,
-        jobType: is24Hours ? '24 Hours' : jobType,
-        workingHours: is24Hours ? '24 Hours' : workingHours,
-        is24Hours: Boolean(is24Hours),
-        hasFoodAndShelter: Boolean(hasFoodAndShelter),
-        country,
-        deadline: validDeadline ? validDeadline.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : undefined,
-      });
-      resolvedImages = [posterUri];
-      resolvedHasAutoPoster = true;
-    } else if (!isJob && !isThought && resolvedImages.length === 0) {
-      const posterUri = generatePosterImage({
-        type: 'ROOM',
-        category,
-        title,
-        price: numPrice,
-        pricePeriod,
-        location: `${area}, ${district}`,
-        remarks: remarks || description || '',
-        posterName: session.name || 'Verified Owner',
-        posterType: posterType || 'person',
-        country,
-      });
-      resolvedImages = [posterUri];
+    if (!isJob && !isThought && resolvedImages.length === 0) {
       resolvedHasAutoPoster = true;
     }
 
@@ -255,6 +269,16 @@ export async function POST(req: NextRequest) {
       requirements ||
       remarks ||
       `${category} in ${area}, ${district}`;
+
+    const fallbackCoords = getCoordsForLocation(area, district);
+    const resolvedLatitude =
+      typeof latitude === 'number' && Number.isFinite(latitude)
+        ? latitude
+        : fallbackCoords?.lat ?? null;
+    const resolvedLongitude =
+      typeof longitude === 'number' && Number.isFinite(longitude)
+        ? longitude
+        : fallbackCoords?.lng ?? null;
 
     try {
       const newPost = await (prisma.post as any).create({
@@ -288,6 +312,8 @@ export async function POST(req: NextRequest) {
           ward: ward ? Number(ward) : null,
           area,
           landmark,
+          latitude: resolvedLatitude,
+          longitude: resolvedLongitude,
           posterId: session.userId,
         },
       });

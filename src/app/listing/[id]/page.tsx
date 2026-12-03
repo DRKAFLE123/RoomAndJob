@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { ListingCard } from '@/components/ListingCard';
@@ -13,7 +12,8 @@ import { MOCK_LISTINGS } from '@/data/mockListings';
 import { useAuth } from '@/context/AuthContext';
 import { Listing, ReviewItem, ListingComment } from '@/types';
 import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
-import { generatePosterImage } from '@/lib/generatePosterImage';
+import { getOptimizedImageUrl } from '@/lib/imageUtils';
+import { mapApiPostToListing } from '@/lib/postMapper';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -51,7 +51,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Bookmark,
-  AlertCircle
+  AlertCircle,
+  EyeOff,
+  Trash2
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 
@@ -115,101 +117,10 @@ export default function ListingDetailPage() {
     async function fetchDynamicPost() {
       try {
         setIsLoadingPost(true);
-        const res = await fetch(`/api/posts/${listingId}`);
+        const res = await fetch(`/api/posts/${listingId}`, { cache: 'no-store' });
         const data = await res.json();
         if (data.post) {
-          const p = data.post;
-          const listingType = p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room';
-          const hasImages = Array.isArray(p.images) && p.images.length > 0;
-          const resolvedPosterType =
-            p.posterType || p.poster?.posterRole || (p.poster?.role === 'AGENCY' ? 'agency' : 'person');
-          const resolvedImages = hasImages
-            ? p.images
-            : listingType === 'job'
-            ? [
-                generatePosterImage({
-                  type: 'JOB',
-                  category: p.category,
-                  title: p.title,
-                  price: p.price,
-                  pricePeriod: p.pricePeriod || 'month',
-                  location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                  remarks: p.description || '',
-                  posterName: p.poster?.name || 'Verified Employer',
-                  posterType: resolvedPosterType,
-                  vacancies: p.vacancies || 1,
-                  jobType: p.jobType,
-                  workingHours: p.workingHours,
-                  is24Hours: Boolean(p.is24Hours),
-                  hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-                  country: p.country || 'Nepal',
-                  deadline: p.deadline
-                    ? new Date(p.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                    : undefined,
-                }),
-              ]
-            : listingType === 'room'
-            ? [
-                generatePosterImage({
-                  type: 'ROOM',
-                  category: p.category,
-                  title: p.title,
-                  price: p.price,
-                  pricePeriod: p.pricePeriod || 'month',
-                  location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                  remarks: p.description || '',
-                  posterName: p.poster?.name || 'Verified Owner',
-                  posterType: resolvedPosterType,
-                  country: p.country || 'Nepal',
-                }),
-              ]
-            : [];
-
-          const formatted: Listing = {
-            id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
-            type: listingType,
-            title: p.title,
-            category: p.category,
-            price: p.price,
-            pricePeriod: p.pricePeriod || 'month',
-            commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
-            commissionPercent: p.commissionPercent ?? 0,
-            country: p.country || 'Nepal',
-            city: p.district || 'Kathmandu',
-            area: p.area,
-            landmark: p.landmark,
-            images: resolvedImages,
-            posterId: p.poster?.id || p.posterId,
-            posterName: p.poster?.name || 'Verified User',
-            posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
-            posterType: resolvedPosterType,
-            posterPhone: p.poster?.phone || '',
-            isStudentVerified: p.poster?.isStudentVerified,
-            isPhoneVerified: p.poster?.isPhoneVerified ?? true,
-            posterRating: p.poster?.rating ?? 0,
-            dealsCompleted: p.poster?.dealsCompleted ?? 0,
-            createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : 'Recently',
-            facilities: p.facilities || [],
-            jobType: p.jobType,
-            workingHours: p.workingHours,
-            vacancies: p.vacancies,
-            deadline: p.deadline,
-            is24Hours: Boolean(p.is24Hours),
-            hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-            requirements: p.requirements,
-            whoCanRent: p.whoCanRent,
-            videoUrl: p.videoUrl,
-            videoPlatform: p.videoPlatform,
-            remarks: p.remarks,
-            thoughtContent: p.thoughtContent,
-            thoughtCategory: p.thoughtCategory,
-            hasAutoGeneratedPoster: p.hasAutoGeneratedPoster || !hasImages,
-            likesCount: p.likesCount ?? 0,
-            commentsCount: p.commentsCount ?? 0,
-            savesCount: p.savesCount ?? 0,
-            isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
-            status: p.status || 'ACTIVE'
-          };
+          const formatted = mapApiPostToListing(data.post);
           setListing(formatted);
           setLikesCount(formatted.likesCount);
           setSavesCount(formatted.savesCount ?? 0);
@@ -231,99 +142,10 @@ export default function ListingDetailPage() {
   React.useEffect(() => {
     async function loadCatalog() {
       try {
-        const res = await fetch('/api/posts');
+        const res = await fetch('/api/posts', { cache: 'no-store' });
         const data = await res.json();
         if (data.posts && data.posts.length > 0) {
-          const formatted: Listing[] = data.posts.map((p: any) => {
-            const listingType = p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room';
-            const hasImages = Array.isArray(p.images) && p.images.length > 0;
-            const resolvedPosterType =
-              p.posterType || p.poster?.posterRole || (p.poster?.role === 'AGENCY' ? 'agency' : 'person');
-            const resolvedImages = hasImages
-              ? p.images
-              : listingType === 'job'
-              ? [
-                  generatePosterImage({
-                    type: 'JOB',
-                    category: p.category,
-                    title: p.title,
-                    price: p.price,
-                    pricePeriod: p.pricePeriod || 'month',
-                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                    remarks: p.description || '',
-                    posterName: p.poster?.name || 'Verified Employer',
-                    posterType: resolvedPosterType,
-                    vacancies: p.vacancies || 1,
-                    jobType: p.jobType,
-                    workingHours: p.workingHours,
-                    is24Hours: Boolean(p.is24Hours),
-                    hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-                    country: p.country || 'Nepal',
-                  }),
-                ]
-              : listingType === 'room'
-              ? [
-                  generatePosterImage({
-                    type: 'ROOM',
-                    category: p.category,
-                    title: p.title,
-                    price: p.price,
-                    pricePeriod: p.pricePeriod || 'month',
-                    location: `${p.area}, ${p.district || 'Kathmandu'}`,
-                    remarks: p.description || '',
-                    posterName: p.poster?.name || 'Verified Owner',
-                    posterType: resolvedPosterType,
-                    country: p.country || 'Nepal',
-                  }),
-                ]
-              : [];
-
-            return {
-              id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
-              type: listingType,
-              title: p.title,
-              category: p.category,
-              price: p.price,
-              pricePeriod: p.pricePeriod || 'month',
-              commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
-              commissionPercent: p.commissionPercent ?? 0,
-              country: p.country || 'Nepal',
-              city: p.district || 'Kathmandu',
-              area: p.area,
-              landmark: p.landmark,
-              images: resolvedImages,
-              posterId: p.poster?.id || p.posterId,
-              posterName: p.poster?.name || 'Verified User',
-              posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
-              posterType: resolvedPosterType,
-              posterPhone: p.poster?.phone || '',
-              isStudentVerified: p.poster?.isStudentVerified,
-              isPhoneVerified: p.poster?.isPhoneVerified ?? true,
-              posterRating: p.poster?.rating ?? 0,
-              dealsCompleted: p.poster?.dealsCompleted ?? 0,
-              createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : 'Recently',
-              facilities: p.facilities || [],
-              jobType: p.jobType,
-              workingHours: p.workingHours,
-              vacancies: p.vacancies,
-              deadline: p.deadline,
-              is24Hours: Boolean(p.is24Hours),
-              hasFoodAndShelter: Boolean(p.hasFoodAndShelter),
-              requirements: p.requirements,
-              whoCanRent: p.whoCanRent,
-              videoUrl: p.videoUrl,
-              videoPlatform: p.videoPlatform,
-              remarks: p.remarks,
-              thoughtContent: p.thoughtContent || p.description,
-              thoughtCategory: p.thoughtCategory || p.category,
-              hasAutoGeneratedPoster: p.hasAutoGeneratedPoster || !hasImages,
-              likesCount: p.likesCount ?? 0,
-              commentsCount: p.commentsCount ?? 0,
-              savesCount: p.savesCount ?? 0,
-              isUnavailable: p.status === 'TAKEN' || p.status === 'EXPIRED',
-              status: p.status || 'ACTIVE'
-            };
-          });
+          const formatted: Listing[] = data.posts.map((p: any) => mapApiPostToListing(p));
           setAllDbListings(formatted);
         }
       } catch (err) {
@@ -360,6 +182,15 @@ export default function ListingDetailPage() {
     return [...sameCityAndType, ...sameTypeOtherCity];
   }, [listing, allDbListings, initialListing]);
 
+  const galleryImages = useMemo(() => {
+    return (listing.images || []).filter(
+      (src) =>
+        Boolean(src) &&
+        !src.startsWith('data:image/svg+xml') &&
+        !(listing.type === 'job' && src.includes('images.unsplash.com'))
+    );
+  }, [listing.type, listing.images]);
+
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(listing.likesCount ?? 0);
@@ -367,6 +198,68 @@ export default function ListingDetailPage() {
   const [savesCount, setSavesCount] = useState<number>(listing.savesCount ?? 0);
   const [showContact, setShowContact] = useState(false);
   const [isSeeAllUserListingsOpen, setIsSeeAllUserListingsOpen] = useState(false);
+  const [isManagingOwnerPost, setIsManagingOwnerPost] = useState(false);
+  const [ownerActionMsg, setOwnerActionMsg] = useState<string | null>(null);
+
+  const isOwnerOrAdmin = Boolean(
+    user &&
+      ((user.id && listing.posterId && user.id === listing.posterId) ||
+        (user.phone && listing.posterPhone && user.phone === listing.posterPhone) ||
+        user.role === 'ADMIN')
+  );
+
+  const handleOwnerStatusChange = async (nextStatus: 'ACTIVE' | 'PAUSED' | 'TAKEN') => {
+    if (!listing.id || isManagingOwnerPost) return;
+    setIsManagingOwnerPost(true);
+    try {
+      const res = await fetch(`/api/posts/${listing.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOwnerActionMsg(data.error || 'Could not update post status.');
+        return;
+      }
+      setListing((prev) => ({
+        ...prev,
+        status: nextStatus,
+        isUnavailable: nextStatus !== 'ACTIVE',
+      }));
+      setOwnerActionMsg(
+        nextStatus === 'PAUSED'
+          ? 'Unlisted! This post is now hidden from the Live Feed.'
+          : nextStatus === 'TAKEN'
+          ? 'Marked as Taken / Closed.'
+          : 'Restored! This post is live on the feed again.'
+      );
+      setTimeout(() => setOwnerActionMsg(null), 4000);
+    } catch {
+      setOwnerActionMsg('Network error updating listing.');
+    } finally {
+      setIsManagingOwnerPost(false);
+    }
+  };
+
+  const handleOwnerDeletePost = async () => {
+    if (!listing.id || isManagingOwnerPost) return;
+    if (!confirm(`Permanently delete "${listing.title}"? This removes it completely from the database.`)) return;
+    setIsManagingOwnerPost(true);
+    try {
+      const res = await fetch(`/api/posts/${listing.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setOwnerActionMsg(data.error || 'Failed to delete post.');
+        return;
+      }
+      router.push('/dashboard');
+    } catch {
+      setOwnerActionMsg('Network error deleting post.');
+    } finally {
+      setIsManagingOwnerPost(false);
+    }
+  };
 
   // Mobile touch swipe state for photo gallery
   const [touchStart, setTouchStart] = useState<number | null>(null);
@@ -382,15 +275,15 @@ export default function ListingDetailPage() {
   };
 
   const handleTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
+    if (touchStart === null || touchEnd === null || galleryImages.length <= 1) return;
     const distance = touchStart - touchEnd;
-    if (distance > 45 && activePhotoIndex < listing.images.length - 1) {
+    if (distance > 35 && activePhotoIndex < galleryImages.length - 1) {
       // Swiped left -> next photo
-      setActivePhotoIndex(prev => prev + 1);
+      setActivePhotoIndex((prev) => Math.min(galleryImages.length - 1, prev + 1));
     }
-    if (distance < -45 && activePhotoIndex > 0) {
+    if (distance < -35 && activePhotoIndex > 0) {
       // Swiped right -> previous photo
-      setActivePhotoIndex(prev => prev - 1);
+      setActivePhotoIndex((prev) => Math.max(0, prev - 1));
     }
   };
 
@@ -635,111 +528,135 @@ export default function ListingDetailPage() {
           {/* LEFT 2 COLS: Photos, Specs, Details & Social Q&A */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Photo Gallery with watermark badge */}
-            <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] overflow-hidden shadow-xs">
-              <div 
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                className="relative w-full min-h-[220px] sm:min-h-[280px] max-h-[55vh] sm:max-h-[70vh] bg-[#F2F5F9] select-none group flex items-center justify-center overflow-hidden"
-              >
-                {(listing.images[activePhotoIndex] || listing.images[0]) &&
-                  !(listing.images[activePhotoIndex] || listing.images[0]).startsWith('data:image/svg+xml') && (
+            {/* Steady-Height Photo Gallery for Rooms & Thoughts (No image frame on Jobs) */}
+            {galleryImages.length > 0 && (() => {
+              const safeIdx = Math.min(activePhotoIndex, galleryImages.length - 1);
+              const mainPhotoSrc = getOptimizedImageUrl(galleryImages[safeIdx], 1100);
+              return (
+                <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] overflow-hidden shadow-xs">
+                  <div
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                    className="relative w-full h-[300px] sm:h-[420px] lg:h-[460px] bg-[#EDF2F7] select-none group flex items-center justify-center overflow-hidden touch-pan-y"
+                  >
                     <img
-                      src={listing.images[activePhotoIndex] || listing.images[0]}
+                      src={mainPhotoSrc}
                       alt=""
                       aria-hidden="true"
-                      className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+                      className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-35 pointer-events-none select-none"
                     />
-                  )}
-                <img
-                  src={listing.images[activePhotoIndex] || listing.images[0]}
-                  alt={listing.title}
-                  className="relative z-[1] w-full h-auto max-h-[55vh] sm:max-h-[70vh] object-contain transition-all duration-300 block"
-                />
+                    <img
+                      src={mainPhotoSrc}
+                      alt={listing.title}
+                      draggable={false}
+                      decoding="async"
+                      className="relative z-[1] w-full h-full object-contain p-1 transition-opacity duration-200 block select-none"
+                    />
 
-                {/* Watermark Logo (desktop/tablet so mobile counter pill stays uncluttered) */}
-                <div className="hidden sm:block absolute bottom-4 right-4 z-[2] bg-black/40 backdrop-blur-md px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
-                  Room<span className="text-[#FF8500]">And</span>Job.com Verified
-                </div>
+                    {/* Watermark Logo (desktop/tablet so mobile counter pill stays uncluttered) */}
+                    <div className="hidden sm:block absolute bottom-4 right-4 z-[2] bg-black/40 px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
+                      Room<span className="text-[#FF8500]">And</span>Job.com Verified
+                    </div>
 
-                {/* Photo Counter Pill (Left) */}
-                {listing.images.length > 1 && (
-                  <div className="absolute bottom-2.5 sm:bottom-4 left-2.5 sm:left-4 z-[2] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white text-[11px] sm:text-xs font-bold pointer-events-none">
-                    {activePhotoIndex + 1} / {listing.images.length}
+                    {/* Photo Counter Pill (Left) */}
+                    {galleryImages.length > 1 && (
+                      <div className="absolute bottom-2.5 sm:bottom-4 left-2.5 sm:left-4 z-[2] bg-black/65 px-2.5 py-1 rounded-lg text-white text-[11px] sm:text-xs font-bold pointer-events-none">
+                        {safeIdx + 1} / {galleryImages.length}
+                      </div>
+                    )}
+
+                    {/* Left & Right Chevron Arrows for Photo Navigation */}
+                    {galleryImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActivePhotoIndex((prev) => Math.max(0, prev - 1));
+                          }}
+                          disabled={safeIdx === 0}
+                          aria-label="Previous photo"
+                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/45 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActivePhotoIndex((prev) => Math.min(galleryImages.length - 1, prev + 1));
+                          }}
+                          disabled={safeIdx === galleryImages.length - 1}
+                          aria-label="Next photo"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/45 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                      </>
+                    )}
+
+                    {/* Category Pill */}
+                    <div className="absolute top-2.5 sm:top-4 left-2.5 sm:left-4 z-[2]">
+                      <span
+                        className={`inline-flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl shadow-xs ${
+                          listing.type === 'job'
+                            ? 'bg-[#EEF4FF]/95 text-[#073B70] border border-[#CFE0FC]'
+                            : 'bg-[#073B70]/90 text-white'
+                        }`}
+                      >
+                        {listing.type === 'thought' ? (
+                          <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" />
+                        ) : listing.type === 'job' ? (
+                          <Briefcase className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FF8500]" />
+                        ) : (
+                          <Home className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        )}
+                        <span>{listing.thoughtCategory || listing.category}</span>
+                      </span>
+                    </div>
+
+                    {/* Video Tour Quick Pill Overlay on Photo */}
+                    {listing.videoUrl && (
+                      <a
+                        href={listing.videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute top-2.5 sm:top-4 right-2.5 sm:right-4 z-10 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-black/80 hover:bg-black text-white text-[10px] sm:text-xs font-black border border-white/20 flex items-center gap-1 sm:gap-1.5 shadow-md transition active:scale-95 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-white text-white shrink-0" />
+                        <span className="sm:hidden">Video</span>
+                        <span className="hidden sm:inline">Watch Video ({getVideoPlatformInfo(listing.videoUrl).platformName})</span>
+                      </a>
+                    )}
                   </div>
-                )}
 
-                {/* Left & Right Chevron Arrows for Photo Navigation */}
-                {listing.images.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActivePhotoIndex(prev => Math.max(0, prev - 1));
-                      }}
-                      disabled={activePhotoIndex === 0}
-                      aria-label="Previous photo"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActivePhotoIndex(prev => Math.min(listing.images.length - 1, prev + 1));
-                      }}
-                      disabled={activePhotoIndex === listing.images.length - 1}
-                      aria-label="Next photo"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 hover:bg-black/70 text-white disabled:opacity-0 transition z-10 cursor-pointer"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </>
-                )}
-
-                {/* Category Pill */}
-                <div className="absolute top-2.5 sm:top-4 left-2.5 sm:left-4 z-[2]">
-                  <span className="inline-flex items-center gap-1 sm:gap-1.5 bg-[#073B70]/90 backdrop-blur-xs text-white text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl shadow-xs">
-                    {listing.type === 'thought' ? <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" /> : listing.type === 'room' ? <Home className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <Briefcase className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
-                    <span>{listing.thoughtCategory || listing.category}</span>
-                  </span>
+                  {/* Gallery Thumbnails */}
+                  {galleryImages.length > 1 && (
+                    <div className="p-2.5 sm:p-3 flex gap-2 overflow-x-auto scrollbar-none border-t border-[#F2F5F9]">
+                      {galleryImages.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setActivePhotoIndex(idx)}
+                          className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 transition flex-shrink-0 cursor-pointer bg-[#EDF2F7] ${
+                            safeIdx === idx ? 'border-[#073B70] ring-2 ring-[#073B70]/20' : 'border-transparent opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={getOptimizedImageUrl(img, 200)}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-
-                {/* Video Tour Quick Pill Overlay on Photo */}
-                {listing.videoUrl && (
-                  <a
-                    href={listing.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="absolute top-2.5 sm:top-4 right-2.5 sm:right-4 z-10 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-black/80 hover:bg-black text-white text-[10px] sm:text-xs font-black backdrop-blur-md border border-white/20 flex items-center gap-1 sm:gap-1.5 shadow-md transition active:scale-95 cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-white text-white shrink-0" />
-                    <span className="sm:hidden">Video</span>
-                    <span className="hidden sm:inline">Watch Video ({getVideoPlatformInfo(listing.videoUrl).platformName})</span>
-                  </a>
-                )}
-              </div>
-
-              {/* Gallery Thumbnails */}
-              {listing.images.length > 1 && (
-                <div className="p-2.5 sm:p-3 flex gap-2 overflow-x-auto scrollbar-none border-t border-[#F2F5F9]">
-                  {listing.images.map((img, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setActivePhotoIndex(idx)}
-                      className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 transition flex-shrink-0 cursor-pointer ${
-                        activePhotoIndex === idx ? 'border-[#073B70] ring-2 ring-[#073B70]/20' : 'border-transparent opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <Image src={img} alt="" fill unoptimized={Boolean(img?.startsWith('data:'))} className="object-cover" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+              );
+            })()}
 
             {/* Compact Video Walkthrough Bar */}
             {listing.videoUrl && (() => {
@@ -770,20 +687,104 @@ export default function ListingDetailPage() {
               );
             })()}
 
-            {/* UNAVAILABLE / TAKEN ALERT BANNER */}
-            {(listing.isUnavailable || listing.status === 'TAKEN') && (
+            {/* OWNER / ADMIN POST CONTROLS */}
+            {isOwnerOrAdmin && (
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#CFE0F5] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#073B70]">
+                      Manage Your Post
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                        listing.status === 'PAUSED'
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : listing.status === 'TAKEN'
+                          ? 'bg-gray-200 text-gray-700'
+                          : 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200'
+                      }`}
+                    >
+                      {listing.status === 'PAUSED'
+                        ? 'Unlisted (Hidden)'
+                        : listing.status === 'TAKEN'
+                        ? 'Taken'
+                        : 'Live on Feed'}
+                    </span>
+                  </div>
+                  {ownerActionMsg && (
+                    <p className="text-xs font-semibold text-[#1E9E5A]">{ownerActionMsg}</p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isManagingOwnerPost}
+                    onClick={() =>
+                      handleOwnerStatusChange(listing.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED')
+                    }
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                      listing.status === 'PAUSED'
+                        ? 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200 hover:bg-emerald-100'
+                        : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                    }`}
+                  >
+                    {listing.status === 'PAUSED' ? (
+                      <Eye className="w-3.5 h-3.5" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    )}
+                    <span>{listing.status === 'PAUSED' ? 'Re-list to Feed' : 'Unlist from Feed'}</span>
+                  </button>
+
+                  {listing.type !== 'thought' && (
+                    <button
+                      type="button"
+                      disabled={isManagingOwnerPost}
+                      onClick={() =>
+                        handleOwnerStatusChange(listing.status === 'TAKEN' ? 'ACTIVE' : 'TAKEN')
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-[#F2F5F9] hover:bg-gray-200 text-[#263445] border border-[#DDE3EA] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      {listing.status === 'TAKEN' ? 'Mark Available' : 'Mark Taken'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isManagingOwnerPost}
+                    onClick={handleOwnerDeletePost}
+                    className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* UNAVAILABLE / UNLISTED / TAKEN ALERT BANNER */}
+            {(listing.isUnavailable || listing.status === 'TAKEN' || listing.status === 'PAUSED') && (
               <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-3 animate-in fade-in">
                 <div className="flex items-center gap-2.5">
                   <span className="w-8 h-8 rounded-full bg-amber-200/80 flex items-center justify-center shrink-0">
                     <AlertCircle className="w-4 h-4 text-amber-800" />
                   </span>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-black">This listing is currently unavailable / taken</h4>
-                    <p className="text-[11px] text-amber-700">The owner or poster has marked this property as taken or rented out.</p>
+                    <h4 className="text-xs sm:text-sm font-black">
+                      {listing.status === 'PAUSED'
+                        ? 'This listing has been unlisted by the owner'
+                        : 'This listing is currently unavailable / taken'}
+                    </h4>
+                    <p className="text-[11px] text-amber-700">
+                      {listing.status === 'PAUSED'
+                        ? 'It is hidden from the public Live Feed until the poster re-lists it.'
+                        : 'The owner or poster has marked this property as taken or closed.'}
+                    </p>
                   </div>
                 </div>
                 <Link
-                  href="/?tab=room"
+                  href="/nepal/room-and-job"
                   className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition"
                 >
                   Explore Available
@@ -925,8 +926,27 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
-              {/* Facilities / Amenities */}
-              {listing.facilities && (
+              {/* Job Requirements & Qualifications (Shown when text-based job or explicitly provided; hidden for Express Vacancy Photo jobs) */}
+              {listing.type === 'job' && (listing.requirements || galleryImages.length === 0) && (
+                <div id="job-requirements" className="pt-3 border-t border-[#F2F5F9] space-y-2 scroll-mt-24">
+                  <h3 className="text-xs font-bold text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                    <Briefcase className="w-4 h-4 text-[#FF8500]" />
+                    <span>Job Requirements &amp; Qualifications</span>
+                  </h3>
+                  <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] text-xs sm:text-sm text-[#263445] font-medium">
+                    {listing.requirements ? (
+                      renderFormattedRequirements(listing.requirements)
+                    ) : (
+                      <span className="text-gray-500 italic">
+                        General {listing.category} opening. Contact the employer directly via WhatsApp or Call for specific requirements.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Facilities / Amenities (Rooms only, and only when at least 1 facility exists) */}
+              {listing.type === 'room' && listing.facilities && listing.facilities.length > 0 && (
                 <div className="pt-2">
                   <h3 className="text-xs font-bold text-[#263445] uppercase tracking-wider mb-2">
                     Included Facilities &amp; Amenities
@@ -965,14 +985,14 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
-              {/* Job Requirements & Qualifications */}
-              {listing.requirements && (
-                <div className="pt-3 border-t border-[#F2F5F9] space-y-2">
+              {/* Extra Requirements block if a non-job listing has requirements */}
+              {listing.type !== 'job' && listing.requirements && (
+                <div id="job-requirements" className="pt-3 border-t border-[#F2F5F9] space-y-2 scroll-mt-24">
                   <h3 className="text-xs font-bold text-[#263445] uppercase tracking-wider flex items-center gap-1.5">
                     <Briefcase className="w-4 h-4 text-[#FF8500]" />
-                    Job Requirements &amp; Qualifications
+                    <span>Requirements &amp; Qualifications</span>
                   </h3>
-                  <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] text-xs sm:text-sm text-[#263445] font-medium">
+                  <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] text-xs sm:text-sm text-[#263445] font-medium">
                     {renderFormattedRequirements(listing.requirements)}
                   </div>
                 </div>
@@ -984,6 +1004,14 @@ export default function ListingDetailPage() {
                   <div>
                     <span className="text-gray-400 block mb-0.5">Suitable For:</span>
                     <span className="font-bold text-[#073B70]">{listing.whoCanRent}</span>
+                  </div>
+                )}
+                {listing.type === 'job' && (galleryImages.length === 0 || Boolean(listing.requirements) || (listing.vacancies && listing.vacancies > 1)) && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">No. of Vacancies:</span>
+                    <span className="font-bold text-[#073B70]">
+                      {listing.vacancies || 1} {(listing.vacancies || 1) > 1 ? 'Openings' : 'Opening'}
+                    </span>
                   </div>
                 )}
                 {(listing.is24Hours || listing.jobType) && (

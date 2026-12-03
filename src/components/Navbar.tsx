@@ -220,7 +220,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'text-[#263445] hover:text-[#073B70]'
                   }`}
                 >
-                  All Listings
+                  Home
                 </button>
                 <button
                   onClick={() => onSelectTab('room')}
@@ -1026,7 +1026,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <Crown className="w-3.5 h-3.5 text-[#FF8500]" />
                           </div>
                           <span className="text-xs font-black text-[#073B70] block">VIP Agency / Premium</span>
-                          <span className="text-xs font-bold text-gray-700">NPR 2,499 / mo</span>
+                          <span className="text-xs font-bold text-gray-700">NPR 200 / mo (or NPR 2,000 / yr)</span>
                           <p className="text-[11px] text-gray-500 leading-snug">
                             Includes Verified Badge, 100 active listing slots &amp; #1 feed ranking boost.
                           </p>

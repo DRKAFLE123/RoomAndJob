@@ -7,7 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { RoleSetupModal } from '@/components/RoleSetupModal';
 import { PostTypeModal } from '@/components/PostTypeModal';
-import { generatePosterImage } from '@/lib/generatePosterImage';
+import { optimizeMobileImageFile } from '@/lib/imageUtils';
+import { getCoordsForLocation, resolveCountryAndCityFromCoords } from '@/lib/geoUtils';
 import { STARTER_AREAS, CITIES_CONFIG } from '@/data/starterAreas';
 import { 
   Home, 
@@ -39,7 +40,8 @@ import {
   Sparkles,
   Loader2,
   Cloud,
-  RotateCcw
+  RotateCcw,
+  LocateFixed
 } from 'lucide-react';
 
 const THOUGHT_CATEGORIES = [
@@ -92,6 +94,7 @@ function PostPageContent() {
   const [draftToast, setDraftToast] = useState<string | null>(null);
   const [isDraftResumed, setIsDraftResumed] = useState<boolean>(false);
   const hasHydratedDraftRef = useRef<boolean>(false);
+  const priceInputRef = useRef<HTMLInputElement | null>(null);
 
   const goToStep = useCallback((nextStep: number) => {
     setError(null);
@@ -136,6 +139,8 @@ function PostPageContent() {
   const [areaInput, setAreaInput] = useState<string>('');
   const [selectedArea, setSelectedArea] = useState<string>('');
   const [landmark, setLandmark] = useState<string>('');
+  const [pinnedCoords, setPinnedCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [isPinningLocation, setIsPinningLocation] = useState<boolean>(false);
 
   // Currency symbol helper based on current country
   const currencySymbol = currentCountry === 'India' ? '₹' : currentCountry === 'South Korea' ? '₩' : currentCountry === 'Japan' ? '¥' : 'NPR';
@@ -190,7 +195,9 @@ function PostPageContent() {
   const [jobType, setJobType] = useState<string>('');
   const [jobShift, setJobShift] = useState<string>('');
   const [jobPayMode, setJobPayMode] = useState<'full_time' | 'paid_intern' | 'unpaid_intern'>('full_time');
+  const [jobInputMode, setJobInputMode] = useState<'requirements' | 'photo'>('requirements');
   const [workplaceType, setWorkplaceType] = useState<string>('Home / Private Residence');
+  const [otherWorkplaceRemarks, setOtherWorkplaceRemarks] = useState<string>('');
   const [vacancies, setVacancies] = useState<string>('1');
   const [workingHours, setWorkingHours] = useState<string>('');
   const [deadline, setDeadline] = useState<string>('');
@@ -318,15 +325,6 @@ function PostPageContent() {
   const [remarks, setRemarks] = useState<string>('');
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-  const readFileAsBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
-
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -336,15 +334,18 @@ function PostPageContent() {
 
     for (const file of fileList) {
       try {
-        const base64 = await readFileAsBase64(file);
-        // Instant visual feedback: add preview immediately
+        const base64 = await optimizeMobileImageFile(file, 1400, 0.84);
+        // Instant visual feedback: add normalized mobile photo preview immediately
         setImages((prev) => [...prev, base64]);
 
         // Upload to Cloudinary API
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64, folder: 'roomandjob_listings' }),
+          body: JSON.stringify({
+            image: base64,
+            folder: postType === 'JOB' ? 'roomandjob_jobs' : 'roomandjob_listings',
+          }),
         });
         const data = await res.json();
         if (data.url) {
@@ -364,31 +365,6 @@ function PostPageContent() {
     e.target.value = '';
   };
 
-  const handleSingleJobFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploadingPhoto(true);
-    try {
-      const base64 = await readFileAsBase64(file);
-      setImages([base64]);
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: base64, folder: 'roomandjob_jobs' }),
-      });
-      const data = await res.json();
-      if (data.url) {
-        setImages([data.url]);
-      }
-    } catch (err) {
-      console.warn('Cloudinary job upload notice: keeping local preview fallback', err);
-    }
-    setIsUploadingPhoto(false);
-    e.target.value = '';
-  };
-
   const handleRemoveImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
@@ -403,6 +379,7 @@ function PostPageContent() {
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [successPostId, setSuccessPostId] = useState<string | null>(null);
 
@@ -450,7 +427,9 @@ function PostPageContent() {
       jobType,
       jobShift,
       jobPayMode,
+      jobInputMode,
       workplaceType,
+      otherWorkplaceRemarks,
       vacancies,
       workingHours,
       deadline,
@@ -483,7 +462,9 @@ function PostPageContent() {
     jobType,
     jobShift,
     jobPayMode,
+    jobInputMode,
     workplaceType,
+    otherWorkplaceRemarks,
     vacancies,
     workingHours,
     deadline,
@@ -519,6 +500,8 @@ function PostPageContent() {
     setJobType('');
     setJobShift('');
     setJobPayMode('full_time');
+    setJobInputMode('requirements');
+    setOtherWorkplaceRemarks('');
     setWorkingHours('');
     setDeadline('');
     setIs24Hours(false);
@@ -581,7 +564,11 @@ function PostPageContent() {
           if (d.jobPayMode === 'full_time' || d.jobPayMode === 'paid_intern' || d.jobPayMode === 'unpaid_intern') {
             setJobPayMode(d.jobPayMode);
           }
+          if (d.jobInputMode === 'requirements' || d.jobInputMode === 'photo') {
+            setJobInputMode(d.jobInputMode);
+          }
           if (typeof d.workplaceType === 'string') setWorkplaceType(d.workplaceType);
+          if (typeof d.otherWorkplaceRemarks === 'string') setOtherWorkplaceRemarks(d.otherWorkplaceRemarks);
           if (typeof d.vacancies === 'string') setVacancies(d.vacancies);
           if (typeof d.workingHours === 'string') setWorkingHours(d.workingHours);
           if (typeof d.deadline === 'string') setDeadline(d.deadline);
@@ -590,7 +577,11 @@ function PostPageContent() {
           if (typeof d.requirements === 'string') setRequirements(d.requirements);
           if (typeof d.videoUrl === 'string') setVideoUrl(d.videoUrl);
           if (typeof d.remarks === 'string') setRemarks(d.remarks);
-          if (Array.isArray(d.images)) setImages(d.images);
+          if (Array.isArray(d.images) && (d.postType !== 'JOB' || d.jobInputMode === 'photo')) {
+            setImages(d.images);
+          } else if (d.postType === 'JOB') {
+            setImages([]);
+          }
           setIsDraftResumed(true);
           setIsPostTypeModalOpen(false);
           restored = true;
@@ -685,6 +676,17 @@ function PostPageContent() {
   }, [postType, category, selectedArea, city, jobType]);
 
   const isStep1Valid = Boolean(postType && category && category.trim() !== '');
+  const isStep2PriceRequired = postType === 'ROOM' || jobPayMode !== 'unpaid_intern';
+  const isStep2Valid =
+    postType === 'THOUGHT' ||
+    !isStep2PriceRequired ||
+    (price.trim() !== '' && !isNaN(Number(price)) && Number(price) > 0);
+  const step2PriceLabel =
+    postType === 'ROOM'
+      ? 'Monthly Rent'
+      : jobPayMode === 'paid_intern'
+      ? 'Monthly Stipend'
+      : 'Monthly Salary';
 
   // Filter area suggestions strictly by current country and selected city
   const filteredAreaSuggestions = useMemo(() => {
@@ -716,14 +718,27 @@ function PostPageContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || isSubmitting) return;
+
     if (!user) {
       openAuthModal();
+      return;
+    }
+
+    if (isUploadingPhoto) {
+      setError('Please wait a moment while your photos finish uploading.');
       return;
     }
 
     if (!postType || !category) {
       setError('Please select what you are sharing (Room, Job, or Community Thought) and pick a specific category.');
       setStep(1);
+      return;
+    }
+
+    if (postType !== 'THOUGHT' && !isStep2Valid) {
+      setError(`Please enter ${step2PriceLabel} (${currencySymbol}) before publishing.`);
+      setStep(2);
       return;
     }
 
@@ -743,58 +758,36 @@ function PostPageContent() {
           setError('Because you haven\'t uploaded photos, you must write at least 15 characters of remarks or notes describing your space.');
           return;
         }
-
-        // Generate high-contrast branded card poster with remarks
-        const posterUri = generatePosterImage({
-          category,
-          title: title || suggestedTitle,
-          price: numPrice,
-          pricePeriod: 'month',
-          location: `${selectedArea}, ${city}`,
-          remarks: remarks.trim(),
-          posterName: user.name || 'Verified Poster',
-          posterType: posterRoleType,
-        });
-
-        finalImages = [posterUri];
         isAutoGenerated = true;
       }
     }
 
     if (postType === 'JOB') {
-      if (!is24Hours && !jobType) {
-        setError('Please select a Job Type (e.g. Full-time, Paid, Unpaid, Internship).');
-        return;
-      }
-
-      const combinedHours = is24Hours
-        ? '24 Hours'
-        : [jobShift, workingHours.trim()].filter(Boolean).join(' • ');
-
-      if (finalImages.length === 0) {
-        const formattedDeadline = deadline
-          ? new Date(deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-          : undefined;
-        const posterUri = generatePosterImage({
-          type: 'JOB',
-          category,
-          title: title || suggestedTitle,
-          price: numPrice,
-          pricePeriod: 'month',
-          location: `${selectedArea}, ${city}`,
-          remarks: requirements.trim() || description.trim(),
-          posterName: user.name || 'Verified Employer',
-          posterType: posterRoleType,
-          vacancies: Number(vacancies) || 1,
-          jobType: is24Hours ? '24 Hours' : jobType,
-          workingHours: combinedHours,
-          is24Hours,
-          hasFoodAndShelter,
-          country: currentCountry,
-          deadline: formattedDeadline,
-        });
-        finalImages = [posterUri];
-        isAutoGenerated = true;
+      if (jobInputMode === 'photo') {
+        if (!(title || suggestedTitle).trim()) {
+          setError('Please enter a Job Title for your vacancy photo.');
+          return;
+        }
+        if (finalImages.length === 0) {
+          setError('Please upload a Vacancy Notice / Flyer photo, or switch to Write Requirements.');
+          return;
+        }
+        isAutoGenerated = false;
+      } else {
+        if (!is24Hours && !jobType) {
+          setError('Please select a Job Type (e.g. Paid Intern, Unpaid Intern, Full-Time).');
+          return;
+        }
+        if (workplaceType === 'Other / Custom Premises' && !otherWorkplaceRemarks.trim()) {
+          setError('Please specify your workplace / premises name under Other Remarks.');
+          return;
+        }
+        if (!requirements.trim() || requirements.trim().length < 10) {
+          setError('Please write Job Requirements & Qualifications (at least 10 characters) or switch to Upload Vacancy Photo.');
+          return;
+        }
+        finalImages = [];
+        isAutoGenerated = false;
       }
     }
 
@@ -805,6 +798,7 @@ function PostPageContent() {
       }
     }
 
+    submittingRef.current = true;
     setError(null);
     setIsSubmitting(true);
 
@@ -814,6 +808,15 @@ function PostPageContent() {
         : (title || suggestedTitle);
 
       const finalCategory = postType === 'THOUGHT' ? (category || 'Community Discussion') : category;
+      const isJobPhotoMode = postType === 'JOB' && jobInputMode === 'photo';
+      const resolvedWorkplaceType =
+        workplaceType === 'Other / Custom Premises' && otherWorkplaceRemarks.trim()
+          ? otherWorkplaceRemarks.trim()
+          : workplaceType;
+
+      const fallbackGeo = getCoordsForLocation(selectedArea, city);
+      const finalLat = pinnedCoords?.lat ?? fallbackGeo?.lat;
+      const finalLng = pinnedCoords?.lng ?? fallbackGeo?.lng;
 
       const payload = {
         type: postType.toLowerCase(),
@@ -830,22 +833,33 @@ function PostPageContent() {
         municipality: city,
         area: selectedArea,
         landmark,
+        latitude: finalLat,
+        longitude: finalLng,
         posterType: posterRoleType,
         facilities: postType === 'ROOM' ? selectedFacilities : undefined,
         whoCanRent: postType === 'ROOM' ? whoCanRent : undefined,
-        jobType: postType === 'JOB' ? (is24Hours ? '24 Hours' : jobType) : undefined,
-        workplaceType: postType === 'JOB' ? workplaceType : undefined,
-        vacancies: postType === 'JOB' ? Number(vacancies) : undefined,
-        workingHours:
+        jobType:
           postType === 'JOB'
+            ? isJobPhotoMode
+              ? jobPayMode === 'unpaid_intern'
+                ? 'Unpaid Intern'
+                : undefined
+              : is24Hours
+              ? '24 Hours'
+              : jobType
+            : undefined,
+        workplaceType: postType === 'JOB' && !isJobPhotoMode ? resolvedWorkplaceType : undefined,
+        vacancies: postType === 'JOB' && !isJobPhotoMode ? Number(vacancies) || 1 : 1,
+        workingHours:
+          postType === 'JOB' && !isJobPhotoMode
             ? is24Hours
               ? '24 Hours'
               : [jobShift, workingHours.trim()].filter(Boolean).join(' • ')
             : undefined,
-        deadline: postType === 'JOB' && deadline ? deadline : undefined,
-        is24Hours: postType === 'JOB' ? is24Hours : false,
-        hasFoodAndShelter: postType === 'JOB' ? hasFoodAndShelter : false,
-        requirements: postType === 'JOB' ? requirements : undefined,
+        deadline: postType === 'JOB' && !isJobPhotoMode && deadline ? deadline : undefined,
+        is24Hours: postType === 'JOB' && !isJobPhotoMode ? is24Hours : false,
+        hasFoodAndShelter: postType === 'JOB' && !isJobPhotoMode ? hasFoodAndShelter : false,
+        requirements: postType === 'JOB' && !isJobPhotoMode ? requirements : undefined,
         videoUrl: postType === 'ROOM' && videoUrl.trim() ? videoUrl.trim() : undefined,
         videoPlatform: postType === 'ROOM' && videoUrl.trim() ? getVideoPlatformInfo(videoUrl).platform : undefined,
         remarks: remarks.trim() || undefined,
@@ -873,6 +887,7 @@ function PostPageContent() {
     } catch (err: any) {
       setError(err.message);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -976,7 +991,7 @@ function PostPageContent() {
 
         {/* STREAMLINED THOUGHT COMPOSER (WHEN postType === 'THOUGHT' && step < 5) */}
         {postType === 'THOUGHT' && step < 5 ? (
-          <form onSubmit={handleSubmit} className="space-y-4 animate-in fade-in duration-200">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4 animate-in fade-in duration-200">
             {/* Thin & Clean Thought Header Bar */}
             <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1169,6 +1184,13 @@ function PostPageContent() {
                 )}
               </div>
 
+              {error && (
+                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#D93025] font-semibold flex items-center gap-2 animate-in fade-in">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               {/* Submit Action */}
               <div className="pt-3 border-t border-[#F2F5F9] flex flex-col sm:flex-row items-center justify-between gap-3">
                 <span className="text-xs text-gray-500">
@@ -1177,15 +1199,19 @@ function PostPageContent() {
                 
                 <button
                   type="submit"
-                  disabled={isSubmitting || thoughtContent.trim().length < 10}
+                  disabled={isSubmitting || isUploadingPhoto || thoughtContent.trim().length < 10}
                   className={`w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl font-bold text-sm shadow-sm transition ${
-                    thoughtContent.trim().length >= 10 && !isSubmitting
+                    thoughtContent.trim().length >= 10 && !isSubmitting && !isUploadingPhoto
                       ? 'bg-[#1E9E5A] hover:bg-[#188048] text-white cursor-pointer shadow-emerald-700/20'
-                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                      : 'bg-gray-200 text-gray-500 cursor-not-allowed pointer-events-none'
                   }`}
                 >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>{isSubmitting ? 'Publishing...' : 'Publish Thought to Community'}</span>
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <MessageSquare className="w-4 h-4" />
+                  )}
+                  <span>{isSubmitting ? 'Publishing Thought...' : isUploadingPhoto ? 'Uploading photo...' : 'Publish Thought to Community'}</span>
                 </button>
               </div>
 
@@ -1225,8 +1251,12 @@ function PostPageContent() {
                   const canJump =
                     s.num === step ||
                     s.num < step ||
-                    s.num <= maxStepReached ||
-                    (s.num === 2 && isStep1Valid);
+                    (s.num <= maxStepReached &&
+                      (s.num <= 2 || isStep2Valid) &&
+                      (s.num <= 3 || Boolean(selectedArea))) ||
+                    (s.num === 2 && isStep1Valid) ||
+                    (s.num === 3 && isStep1Valid && isStep2Valid) ||
+                    (s.num === 4 && isStep1Valid && isStep2Valid && Boolean(selectedArea));
                   return (
                     <button
                       key={s.num}
@@ -1234,6 +1264,17 @@ function PostPageContent() {
                       disabled={!canJump}
                       onClick={() => {
                         if (!canJump || s.num === step) return;
+                        if (s.num > 1 && !isStep1Valid) {
+                          setError('Please select a specific category first.');
+                          goToStep(1);
+                          return;
+                        }
+                        if (s.num > 2 && !isStep2Valid) {
+                          setError(`Please enter ${step2PriceLabel} (${currencySymbol}) before moving to Location.`);
+                          setStep(2);
+                          setTimeout(() => priceInputRef.current?.focus(), 50);
+                          return;
+                        }
                         if (s.num === 4 && !selectedArea) {
                           setError('Please select an Area first before jumping to Details.');
                           goToStep(3);
@@ -1271,7 +1312,7 @@ function PostPageContent() {
                 </div>
                 {error.includes('Upgrade') && (
                   <button 
-                    onClick={() => alert('Pro plan upgrade modal: NPR 299/month for 20 posts and up to 25% commission!')}
+                    onClick={() => alert('Upgrade plans: Pro (NPR 100/mo or NPR 1,000/yr) for 15 posts & up to 25% commission, or Premium (NPR 200/mo or NPR 2,000/yr) for 100 posts & Verified Badge!')}
                     className="px-3 py-1 bg-[#073B70] text-white rounded-lg font-bold"
                   >
                     Upgrade to Pro
@@ -1404,6 +1445,7 @@ function PostPageContent() {
                           setPrice('0');
                           setCommissionPercent(0);
                           setJobType('Unpaid Intern');
+                          if (error) setError(null);
                         } else if (opt.id === 'paid_intern') {
                           if (price === '0') setPrice('');
                           setJobType('Paid Intern');
@@ -1445,16 +1487,29 @@ function PostPageContent() {
                     {currencySymbol}
                   </span>
                   <input
+                    ref={priceInputRef}
                     type="number"
                     min="0"
                     value={jobPayMode === 'unpaid_intern' ? '0' : price}
                     disabled={postType === 'JOB' && jobPayMode === 'unpaid_intern'}
-                    onChange={(e) => setPrice(e.target.value)}
+                    onChange={(e) => {
+                      setPrice(e.target.value);
+                      if (error) setError(null);
+                    }}
                     placeholder={jobPayMode === 'paid_intern' ? '10000' : '20000'}
                     required={postType === 'ROOM' || jobPayMode !== 'unpaid_intern'}
-                    className="w-full pl-12 pr-4 py-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] font-bold text-[#073B70] text-base outline-none disabled:opacity-60"
+                    className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F2F5F9] border font-bold text-[#073B70] text-base outline-none disabled:opacity-60 ${
+                      !isStep2Valid && error
+                        ? 'border-red-400 focus:border-red-500 ring-2 ring-red-100'
+                        : 'border-[#DDE3EA] focus:border-[#073B70]'
+                    }`}
                   />
                 </div>
+                {!isStep2Valid && error && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#D93025]">
+                    Please enter {step2PriceLabel} ({currencySymbol}) to continue.
+                  </p>
+                )}
               </div>
 
               {/* Deposit (Rooms only) */}
@@ -1546,23 +1601,38 @@ function PostPageContent() {
               )}
             </div>
 
-            <div className="pt-4 flex justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => goToStep(1)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => goToStep(3)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition cursor-pointer"
-              >
-                <span>Continue to Location</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="pt-4 space-y-2.5 border-t border-[#F2F5F9]">
+              {!isStep2Valid && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-medium text-center sm:text-left">
+                  ⚠️ Please enter {step2PriceLabel} ({currencySymbol}) marked with * before moving to Location.
+                </p>
+              )}
+              <div className="flex justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isStep2Valid) {
+                      setError(`Please enter ${step2PriceLabel} (${currencySymbol}) before moving to Location.`);
+                      priceInputRef.current?.focus();
+                      priceInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      return;
+                    }
+                    goToStep(3);
+                  }}
+                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#073B70] hover:bg-[#052A50] text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                >
+                  <span>Continue to Location</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1641,6 +1711,7 @@ function PostPageContent() {
                     onClick={() => {
                       setSelectedArea(a.nameEn);
                       setAreaInput(a.nameEn);
+                      if (error) setError(null);
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                       selectedArea === a.nameEn
@@ -1676,6 +1747,57 @@ function PostPageContent() {
               />
             </div>
 
+            {/* Optional Exact GPS Pin for Accurate Nearest Search */}
+            <div className="p-3.5 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-[#073B70] block">
+                  {pinnedCoords ? '✓ Exact GPS Location Pinned' : 'Pin Exact Location (Optional)'}
+                </span>
+                <span className="text-[11px] text-gray-500 block">
+                  {pinnedCoords
+                    ? `Coordinates attached (${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lng.toFixed(4)}) for accurate Nearest sorting`
+                    : 'Helps nearby seekers see distance accurately when sorting by Nearest'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isPinningLocation}
+                onClick={() => {
+                  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                    setError('Location access is not supported by your browser.');
+                    return;
+                  }
+                  setIsPinningLocation(true);
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                      const lat = pos.coords.latitude;
+                      const lng = pos.coords.longitude;
+                      setPinnedCoords({ lat, lng });
+                      const resolved = resolveCountryAndCityFromCoords(lat, lng);
+                      if (resolved) {
+                        setCurrentCountry(resolved.country);
+                        if (resolved.nearestCity) setCity(resolved.nearestCity);
+                      }
+                      setIsPinningLocation(false);
+                    },
+                    () => {
+                      setIsPinningLocation(false);
+                      setError('Could not access device location. You can still continue using Area selection.');
+                    },
+                    { enableHighAccuracy: false, timeout: 8000 }
+                  );
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#EEF4FF] border border-[#CFE0F5] text-xs font-bold text-[#073B70] flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+              >
+                {isPinningLocation ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF8500]" />
+                ) : (
+                  <LocateFixed className="w-3.5 h-3.5 text-[#FF8500]" />
+                )}
+                <span>{isPinningLocation ? 'Locating...' : pinnedCoords ? 'Update Pin' : 'Pin My Location'}</span>
+              </button>
+            </div>
+
             <div className="pt-4 flex justify-between gap-2">
               <button
                 type="button"
@@ -1705,7 +1827,7 @@ function PostPageContent() {
 
         {/* STEP 4: Facilities, Details & Review */}
         {step === 4 && postType !== 'THOUGHT' && (
-          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-5">
             <div className="flex items-center justify-between pb-2 border-b border-[#F2F5F9]">
               <h2 className="text-sm sm:text-base font-black text-[#263445]">
                 Final Details
@@ -1914,80 +2036,135 @@ function PostPageContent() {
                 </div>
               </div>
             ) : (
-              /* JOB MEDIA & REQUIREMENTS: Compact Photo Upload + Expanded Requirements Box with Formatting */
-              <div className="space-y-3 pt-1">
-                {/* Option A: Upload 1 Photo (Compact, Space-Saving Row) */}
+              /* TWO-MODE JOB DETAILS: Either Write Requirements OR Upload Vacancy Notice Photo */
+              <div className="space-y-4 pt-1">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#263445]">
-                    Job Flyer / Document Photo <span className="text-gray-400 font-normal">(Optional — auto-generates a Job Opening poster if skipped)</span>
+                    How do you want to share job details?
                   </label>
-                  {isUploadingPhoto && (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold animate-in fade-in">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#073B70]" />
-                      <span>Uploading flyer...</span>
-                    </div>
-                  )}
-                  {images.length > 0 && images[0] ? (
-                    <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#FF8500]/40 shadow-2xs">
-                      <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-gray-200 bg-gray-100 shrink-0">
-                        <img 
-                          src={images[0]} 
-                          alt="Job Flyer" 
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="text-xs font-bold text-[#073B70] block truncate">
-                          Flyer / Photo Uploaded
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-[#F2F5F9] rounded-2xl border border-[#DDE3EA]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJobInputMode('requirements');
+                        setError(null);
+                      }}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        jobInputMode === 'requirements'
+                          ? 'bg-white text-[#073B70] shadow-xs border border-[#CFE0F5]'
+                          : 'text-gray-600 hover:text-[#073B70]'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                      <span>Write Requirements</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJobInputMode('photo');
+                        setError(null);
+                      }}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        jobInputMode === 'photo'
+                          ? 'bg-white text-[#073B70] shadow-xs border border-[#CFE0F5]'
+                          : 'text-gray-600 hover:text-[#073B70]'
+                      }`}
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                      <span>Upload Vacancy Photo</span>
+                    </button>
+                  </div>
+                </div>
+
+                {jobInputMode === 'photo' ? (
+                  /* EXPRESS VACANCY PHOTO MODE: Skips extra inputs cleanly */
+                  <div className="space-y-3 p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-black text-[#073B70] block">
+                          Vacancy Notice / Flyer Photo <span className="text-red-500">*</span>
                         </span>
-                        <span className="text-[10px] text-gray-500 block truncate">
-                          Will be displayed with your job post
+                        <span className="text-[11px] text-gray-500 block mt-0.5">
+                          Upload your vacancy picture directly — extra requirement questions are skipped automatically.
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setImages([])}
-                        className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-2xs cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
+                      {images.length > 0 && (
+                        <span className="text-[11px] font-bold text-[#073B70] bg-white border border-[#CFE0F5] px-2 py-0.5 rounded-md shrink-0">
+                          {images.length} added
+                        </span>
+                      )}
                     </div>
-                  ) : (
-                    <label className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-white hover:bg-blue-50/40 border border-dashed border-[#073B70]/30 hover:border-[#073B70] cursor-pointer transition group shadow-2xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-[#073B70]/10 text-[#073B70] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          {isUploadingPhoto ? (
-                            <Loader2 className="w-4 h-4 text-[#073B70] animate-spin" />
-                          ) : (
-                            <Upload className="w-4 h-4 text-[#073B70]" />
-                          )}
-                        </div>
-                        <div className="min-w-0 text-left">
-                          <span className="text-xs font-bold text-[#073B70] block truncate">
-                            {isUploadingPhoto ? 'Uploading flyer...' : 'Upload Job Flyer or Workplace Photo (Optional)'}
-                          </span>
-                        </div>
+
+                    {images.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {images.map((imgSrc, idx) => (
+                          <div
+                            key={idx}
+                            className="relative rounded-2xl overflow-hidden border border-[#CFE0F5] bg-white aspect-[4/3] group"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`Vacancy notice ${idx + 1}`}
+                              className="w-full h-full object-contain p-1"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(idx)}
+                              className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition shadow-xs cursor-pointer"
+                              title="Remove vacancy photo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                      <span className="px-3 py-1.5 rounded-xl bg-[#073B70]/10 group-hover:bg-[#073B70] text-[#073B70] group-hover:text-white font-bold text-xs transition shrink-0 ml-2 shadow-2xs">
-                        + Choose File
+                    )}
+
+                    {isUploadingPhoto && (
+                      <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] font-bold">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#073B70]" />
+                        <span>Uploading vacancy photo...</span>
+                      </div>
+                    )}
+
+                    <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-[#073B70]/30 hover:border-[#073B70] rounded-2xl bg-white cursor-pointer transition text-center group">
+                      <div className="w-10 h-10 rounded-full bg-[#F4F8FF] border border-[#CFE0F5] flex items-center justify-center text-[#073B70] mb-1.5 group-hover:scale-105 transition-transform">
+                        {isUploadingPhoto ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold text-[#073B70]">
+                        {isUploadingPhoto ? 'Uploading photo...' : 'Upload Vacancy Photo / Poster'}
+                      </span>
+                      <span className="text-[11px] text-gray-400 mt-0.5">
+                        JPG, PNG, or WebP from mobile or gallery
                       </span>
                       <input
                         type="file"
                         accept="image/*"
+                        multiple
                         disabled={isUploadingPhoto}
-                        onChange={handleSingleJobFileUpload}
+                        onChange={handleFileUpload}
                         className="hidden"
                       />
                     </label>
-                  )}
-                </div>
-
-                {/* Option B: Type Job Requirements */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-[#263445]">
-                    Job Requirements &amp; Qualifications <span className="text-gray-400 font-normal">(Optional)</span>
-                  </label>
+                  </div>
+                ) : (
+                  /* REQUIREMENTS MODE: Rich Requirements Editor */
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-bold text-[#263445]">
+                          Job Requirements &amp; Qualifications <span className="text-red-500">*</span>
+                        </label>
+                        <span className={`text-[10px] font-bold ${
+                          requirements.trim().length < 10 ? 'text-amber-600' : 'text-emerald-600'
+                        }`}>
+                          {requirements.trim().length} chars {requirements.trim().length < 10 ? '(min 10)' : '✓'}
+                        </span>
+                      </div>
 
                   {/* Formatting Toolbar Header */}
                   <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2 shadow-2xs space-y-2">
@@ -2088,6 +2265,8 @@ function PostPageContent() {
                   </div>
                 </div>
               </div>
+                )}
+              </div>
             )}
 
             {/* Room Facilities */}
@@ -2136,8 +2315,8 @@ function PostPageContent() {
                   </select>
                 </div>
               </div>
-            ) : (
-              /* Job details */
+            ) : jobInputMode === 'requirements' ? (
+              /* Job details (only asked in Write Requirements mode — hidden in Express Vacancy Photo mode) */
               <div className="space-y-4">
                 {/* 24 Hours Duty Checkbox & Khana Basna / Food & Lodge */}
                 <div className="p-3.5 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] space-y-3">
@@ -2262,6 +2441,43 @@ function PostPageContent() {
                     </div>
                   )}
 
+                  {/* Number of Vacancies */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                      No. of Vacancies <span className="text-red-500">*</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={vacancies}
+                        onChange={(e) => setVacancies(e.target.value)}
+                        onBlur={() => {
+                          const parsed = parseInt(vacancies, 10);
+                          if (!parsed || parsed < 1) setVacancies('1');
+                        }}
+                        className="w-24 px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-black text-[#073B70] outline-none text-center"
+                      />
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {['1', '2', '3', '5', '10'].map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => setVacancies(num)}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                              vacancies === num
+                                ? 'bg-[#073B70] text-white border-[#073B70]'
+                                : 'bg-[#F8FAFC] text-[#263445] border-[#DDE3EA] hover:border-[#073B70]'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Application Deadline */}
                   <div>
                     <label className="block text-xs font-bold text-[#263445] mb-1.5">
@@ -2309,9 +2525,24 @@ function PostPageContent() {
                       </button>
                     ))}
                   </div>
+
+                  {workplaceType === 'Other / Custom Premises' && (
+                    <div className="pt-2 animate-in fade-in">
+                      <label className="block text-xs font-bold text-[#263445] mb-1.5">
+                        Other Premises Remarks <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={otherWorkplaceRemarks}
+                        onChange={(e) => setOtherWorkplaceRemarks(e.target.value)}
+                        placeholder="e.g. Dental Clinic, Beauty Parlour, Gym, Photo Studio..."
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#073B70]/40 focus:border-[#073B70] text-xs sm:text-sm font-semibold text-[#263445] outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
+            ) : null}
 
             {/* Poster Info / Verification Callout */}
             <div className="p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-between">
@@ -2345,11 +2576,19 @@ function PostPageContent() {
               </div>
             </div>
 
+            {error && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#D93025] font-semibold flex items-center gap-2 animate-in fade-in">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <div className="pt-4 flex justify-between gap-2">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => goToStep(3)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70] font-bold text-xs cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
@@ -2357,11 +2596,24 @@ function PostPageContent() {
               
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="flex items-center gap-2 px-8 py-3 rounded-xl bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer"
+                disabled={isSubmitting || isUploadingPhoto}
+                className={`flex items-center justify-center gap-2 px-8 py-3 rounded-xl text-sm font-black shadow-sm transition ${
+                  isSubmitting || isUploadingPhoto
+                    ? 'bg-gray-200 text-gray-500 cursor-not-allowed pointer-events-none'
+                    : 'bg-[#FF8500] hover:bg-[#e67700] text-[#073B70] cursor-pointer'
+                }`}
               >
-                <span>{isSubmitting ? 'Publishing...' : 'Publish Listing'}</span>
-                <ArrowRight className="w-4 h-4" />
+                {isSubmitting || isUploadingPhoto ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : null}
+                <span>
+                  {isSubmitting
+                    ? 'Publishing...'
+                    : isUploadingPhoto
+                    ? 'Uploading Photo...'
+                    : 'Publish Listing'}
+                </span>
+                {!isSubmitting && !isUploadingPhoto && <ArrowRight className="w-4 h-4" />}
               </button>
             </div>
           </form>
@@ -2423,6 +2675,9 @@ function PostPageContent() {
             setStep(1);
             setMaxStepReached(1);
             setIsDraftResumed(false);
+            if (upper === 'JOB') {
+              setImages([]);
+            }
             if (upper === 'THOUGHT') {
               setCategory('Community Discussion');
             } else {

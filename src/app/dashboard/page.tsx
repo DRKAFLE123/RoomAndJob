@@ -11,6 +11,7 @@ import {
   Briefcase, 
   Coins, 
   Eye, 
+  EyeOff,
   CheckCircle2, 
   PlusCircle, 
   Share2, 
@@ -22,6 +23,7 @@ import {
   MapPin,
   Lock,
   MessageCircle,
+  MessageSquare,
   CornerDownRight,
   Send,
   Bell,
@@ -67,7 +69,7 @@ import { SponsoredBanner, UpgradeRequest, PackageTier } from '@/types';
 interface PosterListing {
   id: string;
   title: string;
-  type: 'room' | 'job';
+  type: 'room' | 'job' | 'thought';
   category: string;
   price: number;
   commissionPercent: number;
@@ -75,7 +77,7 @@ interface PosterListing {
   city: string;
   area: string;
   image: string;
-  status: 'ACTIVE' | 'TAKEN';
+  status: 'ACTIVE' | 'PAUSED' | 'TAKEN' | 'EXPIRED' | 'UNDER_REVIEW';
   views: number;
   contacts: number;
   createdAt: string;
@@ -105,7 +107,7 @@ export default function PosterDashboardPage() {
     replyTime: string | null;
   }>>([]);
 
-  // Load only real posts belonging to the logged-in user from DB
+  // Load all real posts belonging to the logged-in user (including ACTIVE, PAUSED/Unlisted, TAKEN)
   useEffect(() => {
     async function loadUserPosts() {
       if (!user) {
@@ -115,7 +117,7 @@ export default function PosterDashboardPage() {
       }
       try {
         setIsLoadingMyListings(true);
-        const res = await fetch('/api/posts');
+        const res = await fetch('/api/posts?mine=true', { cache: 'no-store' });
         const data = await res.json();
         const rows = Array.isArray(data.posts) ? data.posts : [];
         const mine = rows.filter((p: any) => {
@@ -128,15 +130,15 @@ export default function PosterDashboardPage() {
         const formatted: PosterListing[] = mine.map((p: any) => ({
           id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
           title: p.title,
-          type: p.type === 'JOB' ? 'job' : 'room',
+          type: p.type === 'JOB' ? 'job' : p.type === 'THOUGHT' ? 'thought' : 'room',
           category: p.category,
           price: p.price || 0,
           commissionPercent: p.commissionPercent ?? 0,
           commissionRs: p.commissionAmount ?? Math.round(((p.price || 0) * (p.commissionPercent ?? 0)) / 100),
           city: p.district || 'Kathmandu',
           area: p.area || '',
-          image: Array.isArray(p.images) && p.images[0] ? p.images[0] : '',
-          status: p.status === 'TAKEN' ? 'TAKEN' : 'ACTIVE',
+          image: p.type !== 'JOB' && Array.isArray(p.images) && p.images[0] && !String(p.images[0]).startsWith('data:image/svg+xml') ? p.images[0] : '',
+          status: (p.status || 'ACTIVE') as PosterListing['status'],
           views: p.viewsCount ?? 0,
           contacts: p.contactsCount ?? 0,
           createdAt: p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Recently',
@@ -461,6 +463,7 @@ export default function PosterDashboardPage() {
   // Derived metrics
   const totalPosted = myListings.length;
   const activeCount = myListings.filter((l) => l.status === 'ACTIVE').length;
+  const unlistedCount = myListings.filter((l) => l.status === 'PAUSED').length;
   const bookedCount = myListings.filter((l) => l.status === 'TAKEN').length;
 
   const totalEarnedRs = myListings
@@ -470,17 +473,71 @@ export default function PosterDashboardPage() {
   const totalViews = myListings.reduce((sum, l) => sum + l.views, 0);
   const totalContacts = myListings.reduce((sum, l) => sum + l.contacts, 0);
 
-  // Mark listing as Taken (frees up active slot)
+  const [busyListingId, setBusyListingId] = useState<string | null>(null);
+
+  const showActionToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  // Persist status change: ACTIVE (Live) | PAUSED (Unlisted from Feed) | TAKEN (Booked/Closed)
+  const handleChangeListingStatus = async (id: string, nextStatus: 'ACTIVE' | 'PAUSED' | 'TAKEN') => {
+    setBusyListingId(id);
+    try {
+      const res = await fetch(`/api/posts/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showActionToast(data.error || 'Could not update post status.');
+        return;
+      }
+
+      setMyListings((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
+      );
+
+      showActionToast(
+        nextStatus === 'PAUSED'
+          ? 'Post unlisted and removed from the Live Feed.'
+          : nextStatus === 'TAKEN'
+          ? 'Listing marked as Taken / Closed.'
+          : 'Post is now live on the feed!'
+      );
+    } catch {
+      showActionToast('Network error updating listing status.');
+    } finally {
+      setBusyListingId(null);
+    }
+  };
+
+  // Mark listing as Taken / Available (persisted)
   const handleToggleTaken = (id: string) => {
-    setMyListings((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          const nextStatus = item.status === 'ACTIVE' ? 'TAKEN' : 'ACTIVE';
-          return { ...item, status: nextStatus };
-        }
-        return item;
-      })
-    );
+    const target = myListings.find((item) => item.id === id);
+    if (!target) return;
+    handleChangeListingStatus(id, target.status === 'TAKEN' ? 'ACTIVE' : 'TAKEN');
+  };
+
+  // Permanently delete post
+  const handleDeleteListing = async (id: string, title: string) => {
+    if (!confirm(`Permanently delete "${title}"? This removes it completely from the database.`)) return;
+    setBusyListingId(id);
+    try {
+      const res = await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        showActionToast(data.error || 'Failed to delete post.');
+        return;
+      }
+      setMyListings((prev) => prev.filter((item) => item.id !== id));
+      showActionToast('Post permanently deleted.');
+    } catch {
+      showActionToast('Network error deleting post.');
+    } finally {
+      setBusyListingId(null);
+    }
   };
 
   const handleShare = (listing: PosterListing) => {
@@ -554,6 +611,15 @@ export default function PosterDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            {user?.role === 'ADMIN' && (
+              <Link
+                href="/super-admin"
+                className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition flex items-center gap-1.5 shadow-2xs"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Super Admin</span>
+              </Link>
+            )}
             <Link
               href="/wallet"
               className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-white border border-[#DDE3EA] hover:border-[#073B70] text-[#073B70] font-bold text-xs transition flex items-center gap-1.5 shadow-2xs"
@@ -571,6 +637,23 @@ export default function PosterDashboardPage() {
             </Link>
           </div>
         </div>
+
+        {/* TOAST FEEDBACK FOR POST ACTIONS */}
+        {toastMsg && (
+          <div className="p-3.5 rounded-2xl bg-[#073B70] text-white text-xs font-bold flex items-center justify-between gap-2 shadow-md animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#FF8500] shrink-0" />
+              <span>{toastMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastMsg(null)}
+              className="p-1 hover:bg-white/10 rounded-full cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* TOAST FEEDBACK FOR UPGRADES */}
         {upgradeToast && (
@@ -653,19 +736,19 @@ export default function PosterDashboardPage() {
 
               <span className="text-xs text-gray-300">
                 {currentPlan === 'BUSINESS'
-                  ? 'NPR 2,499/mo'
+                  ? 'NPR 200/mo • NPR 2,000/yr'
                   : currentPlan === 'PRO'
-                  ? 'NPR 999/mo'
-                  : 'NPR 0 (Free)'}
+                  ? 'NPR 100/mo • NPR 1,000/yr'
+                  : 'NPR 0 (Free • 3 posts/month)'}
               </span>
             </div>
 
             <h3 className="text-base sm:text-lg font-black text-white">
               {currentPlan === 'BUSINESS'
-                ? 'VIP Agency Status: Official Verified Badge & 100 Active Slots!'
+                ? 'Premium Status: Official Verified Badge & 100 Active Slots!'
                 : currentPlan === 'PRO'
                 ? 'Pro Status: 15 Active Slots & 2× Boosted Feed Ranking!'
-                : 'Standard Free Plan: 3 Active Post Slots with Phone Verification.'}
+                : 'Free Tier: Up to 3 Posts per Month.'}
             </h3>
 
             <p className="text-xs text-gray-200 leading-relaxed">
@@ -674,10 +757,10 @@ export default function PosterDashboardPage() {
                 : currentPlan === 'PRO'
                 ? (user?.isBadgeVerified 
                     ? 'Pro Status active (15 slots) with Official Verified Badge (✓) active!' 
-                    : 'Your listings receive prioritized 2× search visibility. Get verified via Rs. 999/yr badge or upgrade to VIP Agency / Premium!')
+                    : 'Pro Plan (Rs. 100/mo or Rs. 1,000/yr) gives 2× search visibility & 15 active slots. Upgrade to Premium (Rs. 200/mo or Rs. 2,000/yr) for the Verified Shield!')
                 : (user?.isBadgeVerified 
-                    ? 'Standard Free plan active with Official Annual Verified Badge (✓) active!'
-                    : 'Standard free accounts can post up to 3 listings. Get verified via Rs. 999/yr badge or upgrade to Premium to display the Verified Shield.')}
+                    ? 'Free Tier (3 posts/month) active with Official Verified Badge (✓)!'
+                    : 'Free Tier includes 3 posts per month. Upgrade to Pro (Rs. 100/mo or Rs. 1,000/yr) or Premium (Rs. 200/mo or Rs. 2,000/yr) to post more & get Verified.')}
             </p>
           </div>
 
@@ -709,7 +792,8 @@ export default function PosterDashboardPage() {
               {totalPosted} Posts
             </div>
             <span className="text-[10px] sm:text-[11px] text-gray-500 block font-medium">
-              <strong className="text-[#1E9E5A]">{activeCount} Active</strong> • {bookedCount} Taken
+              <strong className="text-[#1E9E5A]">{activeCount} Live</strong>
+              {unlistedCount > 0 ? ` • ${unlistedCount} Unlisted` : ''} • {bookedCount} Taken
             </span>
           </div>
 
@@ -771,11 +855,12 @@ export default function PosterDashboardPage() {
             </div>
             <div>
               <span className="font-extrabold text-sm block">
-                {activePackageConfig.name}: {activeCount} of {activePackageConfig.activeListingsLimit} active post slots used
+                {activePackageConfig.name}: {activeCount} of {activePackageConfig.activeListingsLimit}{' '}
+                {currentPlan === 'FREE' ? 'monthly posts active' : 'active post slots used'}
               </span>
               <span className="text-gray-600 text-[11px]">
                 {currentPlan === 'FREE' 
-                  ? 'Marking a room as "Taken" frees up a slot, or upgrade your package to post up to 100 listings!'
+                  ? 'Free tier allows 3 posts per month. Upgrade to Pro (Rs. 100/mo • Rs. 1,000/yr) or Premium (Rs. 200/mo • Rs. 2,000/yr) for more!'
                   : 'Your package allows expanded active listings with boosted search ranking.'}
               </span>
             </div>
@@ -792,12 +877,12 @@ export default function PosterDashboardPage() {
 
         {/* 1. MY LISTINGS MANAGEMENT TABLE / CARDS */}
         <div id="my-listings" className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 scroll-mt-20">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
             <h2 className="text-base sm:text-lg font-black text-[#263445]">
-              My Posted Rooms &amp; Jobs ({myListings.length})
+              My Posts ({myListings.length})
             </h2>
             <span className="text-xs text-gray-400">
-              Manage availability &amp; bookings
+              Unlist wrong or paused posts from the Live Feed, mark taken, or delete permanently
             </span>
           </div>
 
@@ -824,12 +909,18 @@ export default function PosterDashboardPage() {
                 </Link>
               </div>
             ) : (
-              myListings.map((listing) => (
+              myListings.map((listing) => {
+                const isBusy = busyListingId === listing.id;
+                const isUnlisted = listing.status === 'PAUSED';
+                const isTaken = listing.status === 'TAKEN';
+                return (
               <div
                 key={listing.id}
-                className={`p-4 rounded-2xl border transition flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 ${
-                  listing.status === 'TAKEN'
-                    ? 'bg-gray-50/80 border-gray-200 opacity-75'
+                className={`p-4 rounded-2xl border transition flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 ${
+                  isUnlisted
+                    ? 'bg-amber-50/40 border-amber-200'
+                    : isTaken
+                    ? 'bg-gray-50/80 border-gray-200 opacity-85'
                     : 'bg-white border-[#DDE3EA] hover:border-[#073B70]/30 shadow-2xs'
                 }`}
               >
@@ -843,12 +934,20 @@ export default function PosterDashboardPage() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      listing.type === 'job' ? <Briefcase className="w-6 h-6 text-gray-400" /> : <Home className="w-6 h-6 text-gray-400" />
+                      listing.type === 'job' ? (
+                        <Briefcase className="w-6 h-6 text-gray-400" />
+                      ) : listing.type === 'thought' ? (
+                        <MessageSquare className="w-6 h-6 text-[#073B70]" />
+                      ) : (
+                        <Home className="w-6 h-6 text-gray-400" />
+                      )
                     )}
-                    {listing.status === 'TAKEN' && (
-                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                        <span className="text-[10px] font-black uppercase text-white bg-red-600 px-1.5 py-0.5 rounded">
-                          Taken
+                    {(isTaken || isUnlisted) && (
+                      <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
+                        <span className={`text-[10px] font-black uppercase text-white px-1.5 py-0.5 rounded ${
+                          isUnlisted ? 'bg-amber-600' : 'bg-red-600'
+                        }`}>
+                          {isUnlisted ? 'Unlisted' : 'Taken'}
                         </span>
                       </div>
                     )}
@@ -856,6 +955,15 @@ export default function PosterDashboardPage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                        listing.status === 'ACTIVE'
+                          ? 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200'
+                          : isUnlisted
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : 'bg-gray-200 text-gray-700'
+                      }`}>
+                        {listing.status === 'ACTIVE' ? 'Live on Feed' : isUnlisted ? 'Unlisted (Hidden)' : listing.status}
+                      </span>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                         {listing.category}
                       </span>
@@ -865,24 +973,30 @@ export default function PosterDashboardPage() {
                       </span>
                     </div>
 
-                    <h3 className="font-bold text-sm text-[#263445] truncate">
+                    <h3 className="font-bold text-sm text-[#263445] truncate mt-0.5">
                       {listing.title}
                     </h3>
 
-                    <div className="flex items-center gap-3 text-xs mt-1">
-                      <span className="font-extrabold text-[#073B70]">
-                        NPR {listing.price.toLocaleString()}/mo
-                      </span>
-                      <span className="text-[#FF8500] font-bold text-[11px] bg-[#FFF8F0] px-2 py-0.5 rounded-md border border-[#FF8500]/20">
-                        Fee: {listing.commissionPercent}% (NPR {listing.commissionRs})
-                      </span>
+                    <div className="flex items-center gap-3 text-xs mt-1 flex-wrap">
+                      {listing.type !== 'thought' ? (
+                        <>
+                          <span className="font-extrabold text-[#073B70]">
+                            {listing.price > 0 ? `NPR ${listing.price.toLocaleString()}/mo` : 'Unpaid / Free'}
+                          </span>
+                          <span className="text-[#FF8500] font-bold text-[11px] bg-[#FFF8F0] px-2 py-0.5 rounded-md border border-[#FF8500]/20">
+                            Fee: {listing.commissionPercent}% (NPR {listing.commissionRs})
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-gray-500 font-medium">Community Thought</span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Metrics & Actions */}
-                <div className="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-gray-100">
-                  <div className="flex items-center gap-3 text-xs text-gray-500 mr-2">
+                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100">
+                  <div className="flex items-center gap-3 text-xs text-gray-500 mr-1">
                     <span className="flex items-center gap-1" title="Page views">
                       <Eye className="w-3.5 h-3.5 text-gray-400" />
                       {listing.views}
@@ -893,41 +1007,62 @@ export default function PosterDashboardPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {/* Mark Taken Toggle */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Unlist from Live Feed / Re-list Live */}
                     <button
                       type="button"
-                      onClick={() => handleToggleTaken(listing.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                        listing.status === 'TAKEN'
+                      disabled={isBusy}
+                      onClick={() => handleChangeListingStatus(listing.id, isUnlisted ? 'ACTIVE' : 'PAUSED')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                        isUnlisted
                           ? 'bg-emerald-50 text-[#1E9E5A] border border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
                       }`}
+                      title={isUnlisted ? 'Show this post back in the Live Feed' : 'Hide this post from the Live Feed without deleting'}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{listing.status === 'TAKEN' ? 'Mark Available' : 'Mark Taken'}</span>
+                      {isUnlisted ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>{isUnlisted ? 'Re-list Live' : 'Unlist'}</span>
                     </button>
 
+                    {/* Mark Taken Toggle (Rooms & Jobs) */}
+                    {listing.type !== 'thought' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleToggleTaken(listing.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                          isTaken
+                            ? 'bg-blue-50 text-[#073B70] border border-blue-200 hover:bg-blue-100'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{isTaken ? 'Mark Available' : 'Mark Taken'}</span>
+                      </button>
+                    )}
+
                     {/* Add / Edit Video Walkthrough Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenVideoModal(listing)}
-                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        listing.videoUrl
-                          ? 'bg-blue-50 border-[#073B70] text-[#073B70]'
-                          : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-gray-700'
-                      }`}
-                      title={listing.videoUrl ? 'Edit attached video link' : 'Attach video walkthrough link (TikTok/FB/YouTube)'}
-                    >
-                      <Video className="w-3.5 h-3.5 text-[#FF8500]" />
-                      <span className="hidden sm:inline">{listing.videoUrl ? 'Edit Video' : '+ Video'}</span>
-                    </button>
+                    {listing.type !== 'thought' && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenVideoModal(listing)}
+                        className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                          listing.videoUrl
+                            ? 'bg-blue-50 border-[#073B70] text-[#073B70]'
+                            : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-gray-700'
+                        }`}
+                        title={listing.videoUrl ? 'Edit attached video link' : 'Attach video walkthrough link (TikTok/FB/YouTube)'}
+                      >
+                        <Video className="w-3.5 h-3.5 text-[#FF8500]" />
+                        <span className="hidden sm:inline">{listing.videoUrl ? 'Edit Video' : '+ Video'}</span>
+                      </button>
+                    )}
 
                     {/* Share Button */}
                     <button
                       type="button"
                       onClick={() => handleShare(listing)}
-                      className="p-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-[#263445] hover:text-[#073B70] bg-white transition"
+                      className="p-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-[#263445] hover:text-[#073B70] bg-white transition cursor-pointer"
                       title="Share link"
                     >
                       <Share2 className="w-4 h-4" />
@@ -937,15 +1072,28 @@ export default function PosterDashboardPage() {
                     <Link
                       href={getListingDetailUrl(listing)}
                       className="p-1.5 rounded-xl border border-[#DDE3EA] hover:border-[#073B70] text-[#263445] hover:text-[#073B70] bg-white transition"
-                      title="View public listing"
+                      title="View listing"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </Link>
+
+                    {/* Permanent Delete Button */}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDeleteListing(listing.id, listing.title)}
+                      className="px-2.5 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Permanently delete wrong post"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Delete</span>
+                    </button>
                   </div>
                 </div>
 
               </div>
-            ))
+                );
+              })
             )}
           </div>
         </div>

@@ -2,9 +2,9 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Listing } from '@/types';
 import { getListingDetailUrl } from '@/utils/seoUrl';
+import { getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -76,6 +76,7 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
   const startXRef = useRef(0);
   const scrollLeftRef = useRef(0);
   const [toggledItemFee, setToggledItemFee] = useState<string | null>(null);
+  const [itemRatios, setItemRatios] = useState<Record<string, number>>({});
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!scrollRef.current) return;
@@ -175,98 +176,179 @@ export const PosterListingsCarousel: React.FC<PosterListingsCarouselProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth scrollbar-none snap-x snap-proximity py-1 -mx-4 px-4 sm:mx-0 sm:px-0 touch-pan-x touch-pan-y select-auto"
+        className="flex items-stretch gap-3 sm:gap-4 overflow-x-auto scrollbar-none snap-x snap-proximity overscroll-x-contain py-1 -mx-4 px-4 sm:mx-0 sm:px-0 select-none will-change-scroll"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        {posterListings.map((item) => (
-          <article
-            key={item.id}
-            className="w-64 sm:w-72 shrink-0 snap-start bg-white rounded-2xl border border-[#DDE3EA] overflow-hidden hover:border-[#073B70]/30 hover:shadow-md transition-all flex flex-col justify-between group"
-          >
-            {/* Card Thumbnail */}
-            <Link href={getListingDetailUrl(item)} className="block relative w-full h-36 bg-[#F2F5F9] overflow-hidden">
-              <Image
-                src={item.images[0]}
-                alt={item.title}
-                fill
-                sizes="(max-width: 768px) 260px, 290px"
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-              />
+        {posterListings.map((item) => {
+          const isJob = item.type === 'job';
+          const uploadedImgs = (item.images || []).filter(
+            (src) =>
+              Boolean(src) &&
+              !src.startsWith('data:image/svg+xml') &&
+              !(isJob && src.includes('images.unsplash.com'))
+          );
+          const thumbSrc = uploadedImgs[0] ? getOptimizedImageUrl(uploadedImgs[0], 600) : '';
+          const frameMode = isJob ? 'contain' : getPhotoFrameMode(itemRatios[item.id] ?? null);
 
-              {/* Category Pill Top-Left */}
-              <div className="absolute top-2.5 left-2.5">
-                <span className="inline-flex items-center gap-1 bg-[#073B70]/90 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-lg shadow-sm">
-                  {item.category === 'Shutter' ? <Store className="w-3 h-3" /> : item.type === 'room' ? <Home className="w-3 h-3" /> : <Briefcase className="w-3 h-3" />}
-                  <span>{item.category}</span>
-                </span>
-              </div>
-
-              {/* Service Charge Badge Top-Right (Switches to converted amount on hover or tap) */}
-              <div 
-                className="absolute top-2.5 right-2.5 z-10"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setToggledItemFee((prev: string | null) => (prev === item.id ? null : item.id));
-                }}
+          return (
+            <article
+              key={item.id}
+              className={`w-[248px] sm:w-[272px] shrink-0 snap-start rounded-2xl border shadow-sm overflow-hidden hover:shadow-md transition-shadow flex flex-col justify-between group ${
+                isJob
+                  ? 'bg-[#F8FBFF] border-[#D4E2F4] hover:border-[#073B70]/40'
+                  : 'bg-white border-[#DDE3EA] hover:border-[#073B70]/30'
+              }`}
+            >
+              {/* Fixed Equal-Height Thumbnail / Job Card Top */}
+              <Link
+                href={getListingDetailUrl(item)}
+                className="block relative w-full h-[168px] sm:h-[182px] bg-[#EDF2F7] overflow-hidden shrink-0 border-b border-[#EEF2F6]"
               >
-                {item.commissionPercent === 0 ? (
-                  <span className="bg-emerald-500/90 text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm">
-                    0% Free
-                  </span>
+                {thumbSrc ? (
+                  <>
+                    {frameMode === 'contain' && (
+                      <img
+                        src={thumbSrc}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover blur-lg scale-110 opacity-35 pointer-events-none select-none"
+                      />
+                    )}
+                    <img
+                      src={thumbSrc}
+                      alt={item.title}
+                      draggable={false}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={(e) => {
+                        const el = e.currentTarget;
+                        if (el.naturalWidth && el.naturalHeight) {
+                          const r = el.naturalWidth / el.naturalHeight;
+                          setItemRatios((prev) => (prev[item.id] === r ? prev : { ...prev, [item.id]: r }));
+                        }
+                      }}
+                      className={
+                        frameMode === 'contain'
+                          ? 'relative z-[1] w-full h-full object-contain p-1 select-none'
+                          : 'relative z-[1] w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300 select-none'
+                      }
+                    />
+                  </>
+                ) : isJob ? (
+                  <div className="w-full h-full p-3.5 text-[#1E293B] bg-[#F8FBFF] flex flex-col justify-between">
+                    <span className="inline-flex items-center gap-1 self-start bg-[#EEF4FF] text-[#073B70] border border-[#CFE0FC] text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                      <Briefcase className="w-3 h-3 text-[#FF8500]" />
+                      <span>{item.category}</span>
+                    </span>
+                    <div className="bg-white border border-[#DCE6F5] rounded-xl p-2.5 shadow-2xs flex items-center justify-between text-xs font-bold text-[#073B70]">
+                      <span>See Requirements</span>
+                      <span className="text-[#FF8500] font-black">→</span>
+                    </div>
+                  </div>
                 ) : (
-                  <span 
-                    title="Click or hover to toggle between percentage and calculated fee"
-                    className="bg-[#FF8500]/95 hover:bg-[#e07500] text-white text-[10px] font-black px-2 py-0.5 rounded-lg shadow-sm transition cursor-pointer select-none"
-                  >
-                    {toggledItemFee === item.id 
-                      ? formatPrice(item.commissionAmount || Math.round((item.price * item.commissionPercent) / 100), item.city)
-                      : `${item.commissionPercent}% Fee`}
-                  </span>
+                  <div className="w-full h-full p-3.5 text-[#1E293B] bg-gradient-to-br from-[#F8FAFC] via-[#FFFFFF] to-[#EEF2F7] flex flex-col justify-between">
+                    <span className="inline-flex items-center gap-1 self-start bg-[#FF8500] text-white text-[10px] font-black px-2 py-0.5 rounded-md">
+                      {item.category === 'Shutter' ? <Store className="w-3 h-3" /> : <Home className="w-3 h-3" />}
+                      <span>{item.category}</span>
+                    </span>
+                    <p className="text-[11px] text-[#334155] leading-snug line-clamp-3 font-medium bg-white border border-[#E2E8F0] rounded-xl p-2.5 shadow-2xs">
+                      {item.remarks || `${item.category} in ${item.area}, ${item.city}`}
+                    </p>
+                  </div>
                 )}
-              </div>
 
-              {/* Price Tag Bottom-Left */}
-              <div className="absolute bottom-2 left-2 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-xl shadow-sm border border-white/80">
-                <span className="text-xs sm:text-sm font-black text-[#073B70]">
-                  {formatPrice(item.price, item.city)}
-                </span>
-                <span className="text-[10px] text-gray-500 font-medium">/{item.pricePeriod || 'mo'}</span>
-              </div>
-            </Link>
+                {/* Category Pill Top-Left when photo is present */}
+                {thumbSrc && (
+                  <div className="absolute top-2 left-2 z-[2]">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs ${
+                        isJob
+                          ? 'bg-[#EEF4FF]/95 text-[#073B70] border border-[#CFE0FC]'
+                          : 'bg-[#073B70]/90 text-white'
+                      }`}
+                    >
+                      {isJob ? (
+                        <Briefcase className="w-3 h-3 text-[#FF8500]" />
+                      ) : item.category === 'Shutter' ? (
+                        <Store className="w-3 h-3" />
+                      ) : (
+                        <Home className="w-3 h-3" />
+                      )}
+                      <span>{item.category}</span>
+                    </span>
+                  </div>
+                )}
 
-            {/* Card Info */}
-            <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
-              <div>
-                <Link href={getListingDetailUrl(item)}>
-                  <h4 className="font-bold text-xs sm:text-sm text-[#263445] group-hover:text-[#073B70] transition-colors line-clamp-2 leading-snug">
-                    {item.title}
-                  </h4>
-                </Link>
+                {/* Service Charge Badge Top-Right */}
+                <div
+                  className="absolute top-2 right-2 z-10"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setToggledItemFee((prev: string | null) => (prev === item.id ? null : item.id));
+                  }}
+                >
+                  {item.commissionPercent === 0 ? (
+                    <span className="bg-emerald-600/95 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
+                      0% Free
+                    </span>
+                  ) : (
+                    <span
+                      title="Click to toggle fee percentage and amount"
+                      className="bg-[#FF8500] hover:bg-[#e07500] text-[#073B70] text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs transition cursor-pointer select-none"
+                    >
+                      {toggledItemFee === item.id
+                        ? formatPrice(item.commissionAmount || Math.round((item.price * item.commissionPercent) / 100), item.city)
+                        : `${item.commissionPercent}% Fee`}
+                    </span>
+                  )}
+                </div>
+              </Link>
 
-                <div className="flex items-center gap-1 text-[11px] text-gray-500 mt-1">
-                  <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
-                  <span className="truncate">{item.area}, {item.city}</span>
+              {/* Card Info */}
+              <div className="p-3 flex-1 flex flex-col justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-black text-[#073B70]">
+                    {isJob && item.price === 0
+                      ? /intern/i.test(item.jobType || '')
+                        ? 'Unpaid Intern'
+                        : 'Unpaid'
+                      : formatPrice(item.price, item.city)}
+                    {!(isJob && item.price === 0) && (
+                      <span className="text-[10px] text-gray-500 font-medium">/{item.pricePeriod || 'mo'}</span>
+                    )}
+                  </div>
+                  <Link href={getListingDetailUrl(item)}>
+                    <h4 className="font-bold text-xs sm:text-sm text-[#263445] group-hover:text-[#073B70] transition-colors line-clamp-2 min-h-[2.25rem] leading-snug">
+                      {item.title}
+                    </h4>
+                  </Link>
+
+                  <div className="flex items-center gap-1 text-[11px] text-gray-500">
+                    <MapPin className="w-3 h-3 text-[#FF8500] shrink-0" />
+                    <span className="truncate">{item.area}, {item.city}</span>
+                  </div>
+                </div>
+
+                {/* Card Bottom CTA */}
+                <div className="pt-2 border-t border-[#F2F5F9] flex items-center justify-between text-xs">
+                  <span className="text-[10px] text-gray-400 truncate">
+                    {item.createdAt}
+                  </span>
+                  <Link
+                    href={getListingDetailUrl(item)}
+                    className="inline-flex items-center gap-1 font-bold text-xs text-[#073B70] group-hover:text-[#FF8500] transition shrink-0"
+                  >
+                    <span>View Details</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
-
-              {/* Card Bottom CTA */}
-              <div className="pt-2 border-t border-[#F2F5F9] flex items-center justify-between text-xs">
-                <span className="text-[10px] text-gray-400">
-                  {item.createdAt}
-                </span>
-                <Link
-                  href={getListingDetailUrl(item)}
-                  className="inline-flex items-center gap-1 font-bold text-xs text-[#073B70] group-hover:text-[#FF8500] transition"
-                >
-                  <span>View Details</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
-
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
 
     </div>

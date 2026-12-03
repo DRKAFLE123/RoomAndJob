@@ -25,10 +25,14 @@ import {
   Play,
   ChevronLeft,
   ChevronRight,
-  Users
+  Users,
+  EyeOff,
+  Trash2
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { getListingDetailUrl } from '@/utils/seoUrl';
+import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
+import { formatDistanceLabel } from '@/lib/geoUtils';
 
 export const formatCompactTime = (timeStr: string): string => {
   if (!timeStr) return '';
@@ -87,9 +91,16 @@ export const formatCompactTime = (timeStr: string): string => {
 interface ListingCardProps {
   listing: Listing;
   fullBleedMobile?: boolean;
+  distanceKm?: number | null;
+  onRemoveListing?: (listingId: string) => void;
 }
 
-export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobile = false }) => {
+export const ListingCard: React.FC<ListingCardProps> = ({
+  listing,
+  fullBleedMobile = false,
+  distanceKm = null,
+  onRemoveListing,
+}) => {
   const { user, openAuthModal } = useAuth();
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(listing.likesCount ?? 0);
@@ -97,6 +108,63 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
   const [savesCount, setSavesCount] = useState<number>(listing.savesCount ?? 0);
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [isManagingPost, setIsManagingPost] = useState(false);
+
+  const isOwnerOrAdmin = Boolean(
+    user &&
+      ((user.id && listing.posterId && user.id === listing.posterId) ||
+        (user.phone && listing.posterPhone && user.phone === listing.posterPhone) ||
+        user.role === 'ADMIN')
+  );
+
+  const handleUnlistPost = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isManagingPost) return;
+    setIsManagingPost(true);
+    try {
+      const res = await fetch(`/api/posts/${listing.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PAUSED' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastMsg(data.error || 'Could not unlist post.');
+        setTimeout(() => setToastMsg(null), 3000);
+        return;
+      }
+      onRemoveListing?.(listing.id);
+    } catch {
+      setToastMsg('Network error unlisting post.');
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setIsManagingPost(false);
+    }
+  };
+
+  const handleDeletePost = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isManagingPost) return;
+    if (!confirm(`Permanently delete "${listing.title}"? This cannot be undone.`)) return;
+    setIsManagingPost(true);
+    try {
+      const res = await fetch(`/api/posts/${listing.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastMsg(data.error || 'Could not delete post.');
+        setTimeout(() => setToastMsg(null), 3000);
+        return;
+      }
+      onRemoveListing?.(listing.id);
+    } catch {
+      setToastMsg('Network error deleting post.');
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setIsManagingPost(false);
+    }
+  };
   const [imgRatios, setImgRatios] = useState<Record<number, number>>({});
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
@@ -201,27 +269,49 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
     <>
       <article 
         id={`listing-${listing.id}`}
-        className={`bg-[#FFFFFF] overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group touch-pan-y scroll-mt-24 ${
+        className={`overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group touch-pan-y scroll-mt-24 ${
+          listing.type === 'job' ? 'bg-[#F8FBFF]' : 'bg-[#FFFFFF]'
+        } ${
           fullBleedMobile
-            ? '-mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA]'
-            : 'rounded-2xl sm:rounded-3xl border border-[#DDE3EA]'
+            ? `-mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border ${
+                listing.type === 'job' ? 'border-[#D4E2F4]' : 'border-[#DDE3EA]'
+              }`
+            : `rounded-2xl sm:rounded-3xl border ${
+                listing.type === 'job' ? 'border-[#D4E2F4]' : 'border-[#DDE3EA]'
+              }`
         }`}
       >
       
-      {/* 1. CARD TOP: Poster Info & Commission Badge */}
-      <div className="p-3 sm:p-4 pb-2.5 sm:pb-3 flex items-start justify-between border-b border-[#F2F5F9] gap-2">
+      {/* 1. CARD TOP: Poster Info & Commission Badge (Facebook-style 40px colored avatar + compact inline meta) */}
+      <div
+        className={`px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between border-b gap-2 ${
+          listing.type === 'job' ? 'border-[#E1ECFA]' : 'border-[#F2F5F9]'
+        }`}
+      >
         
         {/* Poster Avatar & Details */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] flex items-center justify-center font-black text-[#073B70] text-xs flex-shrink-0">
-            {listing.posterName.charAt(0)}
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div
+            className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-white text-[15px] flex-shrink-0 overflow-hidden shadow-xs ring-2 ring-white ${
+              listing.posterAvatar ? 'bg-[#E2E8F0]' : getAvatarGradientClass(listing.posterName)
+            }`}
+          >
+            {listing.posterAvatar ? (
+              <img
+                src={getOptimizedImageUrl(listing.posterAvatar, 120)}
+                alt={listing.posterName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span>{listing.posterName.charAt(0).toUpperCase()}</span>
+            )}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="min-w-0 flex flex-col justify-center">
+            <div className="flex items-center gap-1 flex-wrap leading-none">
               <Link 
                 href={`${getListingDetailUrl(listing)}#more-by-poster`}
                 title={`View all listings by ${listing.posterName}`}
-                className="font-bold text-xs sm:text-sm text-[#263445] hover:text-[#073B70] hover:underline truncate block"
+                className="font-bold text-[12px] sm:text-[13px] leading-tight text-[#263445] hover:text-[#073B70] hover:underline truncate block"
               >
                 {listing.posterName}
               </Link>
@@ -229,7 +319,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
               {/* P (Person) or A (Agency) badge with hover explanation */}
               <span 
                 title={listing.posterType === 'agency' ? 'A = Agency / Broker: Commercial agent finding rooms/jobs for clients' : 'P = Person / Individual: Direct owner, flatmate, or employer'}
-                className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-black cursor-help flex-shrink-0 ${
+                className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-full text-[9px] font-black cursor-help flex-shrink-0 ${
                   listing.posterType === 'agency'
                     ? 'bg-blue-100 text-[#073B70] border border-blue-200'
                     : 'bg-gray-100 text-gray-700 border border-gray-200'
@@ -242,18 +332,18 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
               {(listing.posterPlan === 'BUSINESS' || listing.isBadgeVerified) && (
                 <span 
                   title={listing.posterPlan === 'BUSINESS' ? 'Official Verified Agency / Premium Poster' : 'Official Verified Identity (Annual Rs. 999/yr Verified)'}
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md text-[9px] font-black bg-blue-50 text-[#073B70] border border-blue-200 shadow-2xs"
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[8px] font-black bg-blue-50 text-[#073B70] border border-blue-200 leading-none"
                 >
-                  <ShieldCheck className="w-3 h-3 text-[#1E9E5A]" />
+                  <ShieldCheck className="w-2.5 h-2.5 text-[#1E9E5A]" />
                   <span>Verified</span>
                 </span>
               )}
             </div>
             
-            {/* Subtitle: Rating, Deals & Time */}
-            <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5">
+            {/* Subtitle: Rating, Deals & Time (compact so name + meta stays smaller than 40px avatar) */}
+            <div className="flex items-center gap-1 text-[10px] leading-tight text-gray-500 mt-0.5">
               <span className="flex items-center gap-0.5 font-semibold text-gray-700">
-                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
                 {listing.dealsCompleted > 0 && listing.posterRating > 0 ? listing.posterRating : 'New'}
               </span>
               <span>•</span>
@@ -306,24 +396,89 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
 
       </div>
 
-      {/* 2. CARD MEDIA OR NATIVE NO-PHOTO ANNOUNCEMENT CARD */}
+      {/* 2. CARD MEDIA OR CLEAN JOB OPENING / NO-PHOTO ROOM STAGE */}
       {(() => {
+        const isJob = listing.type === 'job';
         const uploadedImages = (listing.images || []).filter(
-          (src) => src && !src.startsWith('data:image/svg+xml')
+          (src) =>
+            Boolean(src) &&
+            !src.startsWith('data:image/svg+xml') &&
+            !(isJob && src.includes('images.unsplash.com'))
         );
         const isNoPhotoPost =
           listing.hasAutoGeneratedPoster ||
           uploadedImages.length === 0 ||
           Boolean(listing.images?.[0]?.startsWith('data:image/svg+xml'));
 
-        // A. NATIVE PHOTO-LESS CARD (for Rooms or Jobs posted without photos — crisp native typography!)
-        if (isNoPhotoPost) {
-          const isJob = listing.type === 'job';
-          const bodySnippet = listing.requirements?.trim() || listing.remarks?.trim() || listing.description?.trim() || '';
-          const shelterText = listing.country === 'Nepal' ? 'Khana Basna Included' : 'Food & Lodge Included';
+        // A1. JOB OPENING HEADER BAR (No dark blue fill & no photo: Category + Vacancies + Save)
+        if (isJob && uploadedImages.length === 0) {
+          const vacancyCount = listing.vacancies && listing.vacancies > 0 ? listing.vacancies : 1;
 
           return (
-            <div className="relative mx-3 sm:mx-4 mt-2.5 sm:mt-3 mb-1 rounded-xl sm:rounded-2xl overflow-hidden border border-[#DDE3EA] shadow-2xs">
+            <div className="px-3 sm:px-4 pt-3 pb-1">
+              {(listing.isUnavailable || listing.status === 'TAKEN') && (
+                <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black uppercase">
+                  <AlertCircle className="w-3 h-3" />
+                  <span>Taken / Closed</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF4FF] text-[#073B70] border border-[#CFE0FC] text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide">
+                    <Briefcase className="w-3 h-3 text-[#FF8500] shrink-0" />
+                    <span className="truncate">{listing.category}</span>
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 bg-[#FFF4E5] border border-[#FF8500]/35 text-[#B45309] px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold">
+                    <Users className="w-3 h-3 text-[#FF8500]" />
+                    <span>{vacancyCount} {vacancyCount > 1 ? 'Vacancies' : 'Vacancy'}</span>
+                  </span>
+                </div>
+
+                {/* Bookmark Button cleanly aligned on right */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!user) {
+                      openAuthModal();
+                      return;
+                    }
+                    const nextState = !isSaved;
+                    setIsSaved(nextState);
+                    setSavesCount((prev) => (nextState ? prev + 1 : Math.max(0, prev - 1)));
+                    setToastMsg(nextState ? `Saved! (${savesCount + 1} people saved this)` : 'Removed from saved listings');
+                    setTimeout(() => setToastMsg(null), 3000);
+                  }}
+                  title={isSaved ? 'Saved' : 'Save Listing'}
+                  aria-label={isSaved ? 'Saved' : 'Save Listing'}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center border transition transform active:scale-90 cursor-pointer shrink-0 ${
+                    isSaved
+                      ? 'bg-[#FF8500] border-[#FF8500] text-white'
+                      : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70]'
+                  }`}
+                >
+                  <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-white text-white' : 'text-gray-700'}`} />
+                </button>
+              </div>
+
+              {toastMsg && (
+                <div className="mt-2 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold text-center">
+                  {toastMsg}
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        // A2. PHOTO-LESS ROOMS (EQUAL HEIGHT)
+        if (isNoPhotoPost) {
+          const bodySnippet = listing.remarks?.trim() || listing.description?.trim() || '';
+
+          return (
+            <div className="relative mx-3 sm:mx-4 mt-2.5 sm:mt-3 mb-1 rounded-xl sm:rounded-2xl overflow-hidden border border-[#DDE3EA] bg-gradient-to-br from-[#F8FAFC] via-[#FFFFFF] to-[#EEF2F7] shadow-2xs">
               <Link
                 href={getListingDetailUrl(listing)}
                 onClick={() => {
@@ -332,60 +487,40 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
                     sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
                   }
                 }}
-                className="block p-3.5 sm:p-5 text-white relative"
-                style={{
-                  background: isJob
-                    ? 'linear-gradient(135deg, #0B2545 0%, #133C68 55%, #073B70 100%)'
-                    : 'linear-gradient(135deg, #052A50 0%, #073B70 60%, #0A4D92 100%)',
-                }}
+                className="block p-3.5 sm:p-4 relative h-[245px] sm:h-[320px] flex flex-col justify-between text-[#1E293B]"
               >
-                {/* Unavailable Overlay */}
-                {(listing.isUnavailable || listing.status === 'TAKEN') && (
-                  <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black uppercase">
-                    <AlertCircle className="w-3 h-3" />
-                    <span>Taken / Unavailable</span>
+                <div>
+                  {(listing.isUnavailable || listing.status === 'TAKEN') && (
+                    <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black uppercase">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>Taken / Unavailable</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center flex-wrap gap-1.5 pr-9">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide bg-[#FF8500] text-white border border-[#FF8500]">
+                      <Home className="w-3 h-3" />
+                      <span>Available • {listing.category}</span>
+                    </span>
                   </div>
-                )}
 
-                <div className="flex items-center justify-between gap-2 pr-9">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FF8500] text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wide">
-                    {isJob ? <Briefcase className="w-3 h-3" /> : <Home className="w-3 h-3" />}
-                    <span>{isJob ? `Job Opening • ${listing.category}` : `Available • ${listing.category}`}</span>
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-blue-100">
-                  {isJob && listing.vacancies && (
-                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 px-2 py-0.5 rounded-md">
-                      <Users className="w-3 h-3 text-[#FF8500]" />
-                      <span>{listing.vacancies} {listing.vacancies > 1 ? 'Vacancies' : 'Vacancy'}</span>
-                    </span>
-                  )}
-                  {isJob && listing.is24Hours && (
-                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 px-2 py-0.5 rounded-md">
-                      <Clock className="w-3 h-3 text-amber-300" />
-                      <span>24 Hrs Duty</span>
-                    </span>
-                  )}
-                  {isJob && listing.hasFoodAndShelter && (
-                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 px-2 py-0.5 rounded-md">
-                      <Check className="w-3 h-3" />
-                      <span>{shelterText}</span>
-                    </span>
+                  {bodySnippet ? (
+                    <div className="mt-2.5 bg-white border border-[#E2E8F0] rounded-xl p-3 shadow-2xs">
+                      <p className="text-xs sm:text-sm text-[#334155] leading-relaxed font-medium whitespace-pre-line line-clamp-5">
+                        {bodySnippet.replace(/\*\*/g, '')}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-2.5 text-xs text-slate-500 italic">
+                      Tap to view space details &amp; contact owner directly.
+                    </p>
                   )}
                 </div>
 
-                {bodySnippet && (
-                  <p className="mt-2.5 text-xs sm:text-sm text-slate-100/95 leading-relaxed line-clamp-4 font-medium bg-white/5 border border-white/10 rounded-xl p-3">
-                    {bodySnippet}
-                  </p>
-                )}
-
-                {!bodySnippet && (
-                  <p className="mt-2.5 text-xs text-blue-100/80 italic">
-                    Tap to view full details and contact poster directly.
-                  </p>
-                )}
+                <div className="pt-2 flex items-center justify-between text-[11px] font-bold text-[#073B70] border-t border-[#E2E8F0] mt-2">
+                  <span className="truncate">{listing.area}, {listing.city}</span>
+                  <span className="shrink-0 text-[#D96A00]">View Space →</span>
+                </div>
               </Link>
 
               {/* Bookmark Button */}
@@ -406,10 +541,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
                 }}
                 title={isSaved ? 'Saved' : 'Save Listing'}
                 aria-label={isSaved ? 'Saved' : 'Save Listing'}
-                className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition transform active:scale-90 cursor-pointer ${
+                className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center border shadow-2xs transition transform active:scale-90 cursor-pointer ${
                   isSaved
-                    ? 'bg-[#FF8500] text-white shadow-[#FF8500]/30'
-                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-[#073B70]'
+                    ? 'bg-[#FF8500] border-[#FF8500] text-white'
+                    : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-gray-600 hover:text-[#073B70]'
                 }`}
               >
                 <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-white text-white' : 'text-gray-700'}`} />
@@ -424,13 +559,12 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
           );
         }
 
-        // B. UPLOADED PHOTO(S) WITH FACEBOOK-STYLE ADAPTIVE FRAMING + MULTI-PHOTO CAROUSEL
+        // B. ROOM / FLAT OR JOB VACANCY PHOTO(S) — EQUAL-SIZED FRAME WITH UNCROPPED FLYER & MOBILE PHOTO ADJUSTMENT
         const totalImgs = uploadedImages.length;
         const safeIdx = Math.min(activeImgIdx, totalImgs - 1);
-        const currentSrc = uploadedImages[safeIdx];
+        const currentSrc = getOptimizedImageUrl(uploadedImages[safeIdx], 900);
         const currentRatio = imgRatios[safeIdx] ?? null;
-        const isExtremeAspect = currentRatio !== null && (currentRatio < 0.68 || currentRatio > 2.4);
-        const isPortrait = currentRatio !== null && currentRatio >= 0.68 && currentRatio < 0.95;
+        const frameMode = isJob ? 'contain' : getPhotoFrameMode(currentRatio);
 
         return (
           <div
@@ -444,9 +578,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
               if (diff < -45 && safeIdx > 0) setActiveImgIdx(safeIdx - 1);
               touchStartXRef.current = null;
             }}
-            className={`relative w-full bg-[#F2F5F9] border-b border-[#EEF2F6] overflow-hidden group select-none touch-pan-y ${
-              isExtremeAspect ? 'h-[330px] sm:h-[420px]' : ''
-            }`}
+            className="relative w-full h-[245px] sm:h-[320px] bg-[#EDF2F7] border-b border-[#EEF2F6] overflow-hidden group select-none touch-pan-y"
           >
             {/* Unavailable / Taken Property Badge */}
             {(listing.isUnavailable || listing.status === 'TAKEN') && (
@@ -468,12 +600,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
               }}
               className="block w-full h-full relative"
             >
-              {isExtremeAspect && currentSrc && (
+              {frameMode === 'contain' && currentSrc && (
                 <img
                   src={currentSrc}
                   alt=""
                   aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none select-none"
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 pointer-events-none select-none"
                 />
               )}
 
@@ -481,6 +615,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
                 src={currentSrc}
                 alt={listing.title}
                 draggable={false}
+                loading="lazy"
+                decoding="async"
                 onLoad={(e) => {
                   const el = e.currentTarget;
                   if (el.naturalWidth && el.naturalHeight) {
@@ -491,23 +627,27 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
                   }
                 }}
                 className={
-                  isExtremeAspect
-                    ? 'relative z-[1] w-full h-full object-contain p-0.5 transition-transform duration-300 pointer-events-none select-none'
-                    : isPortrait
-                    ? 'relative z-[1] w-full h-auto max-h-[420px] sm:max-h-[520px] object-cover group-hover:scale-[1.01] transition-transform duration-300 pointer-events-none select-none block'
-                    : 'relative z-[1] w-full h-auto min-h-[200px] max-h-[380px] sm:max-h-[480px] object-cover group-hover:scale-[1.01] transition-transform duration-300 pointer-events-none select-none block'
+                  frameMode === 'contain'
+                    ? 'relative z-[1] w-full h-full object-contain p-1 transition-transform duration-300 pointer-events-none select-none'
+                    : 'relative z-[1] w-full h-full object-cover object-center group-hover:scale-[1.01] transition-transform duration-300 pointer-events-none select-none block'
                 }
               />
 
-              {/* Top-Left Category Badge */}
+              {/* Top-Left Category Badge (Light pill for Jobs, crisp navy badge for Rooms) */}
               <div className="absolute top-2.5 left-2.5 z-[2]">
-                <span className="inline-flex items-center gap-1 bg-[#073B70]/90 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-sm">
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-sm ${
+                    isJob
+                      ? 'bg-[#EEF4FF]/95 text-[#073B70] border border-[#CFE0FC]'
+                      : 'bg-[#073B70]/90 text-white'
+                  }`}
+                >
                   {listing.category === 'Shutter' ? (
                     <Store className="w-3 h-3" />
                   ) : listing.type === 'room' ? (
                     <Home className="w-3 h-3" />
                   ) : (
-                    <Briefcase className="w-3 h-3" />
+                    <Briefcase className="w-3 h-3 text-[#FF8500]" />
                   )}
                   <span>{listing.category}</span>
                 </span>
@@ -653,16 +793,25 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
               }
             }}
           >
-            <h2 className="font-bold text-[#263445] text-sm sm:text-base leading-snug group-hover:text-[#073B70] transition-colors line-clamp-2">
+            <h2
+              className={`font-bold text-[#263445] text-sm sm:text-base leading-snug group-hover:text-[#073B70] transition-colors line-clamp-2 ${
+                listing.type === 'room' ? 'min-h-[2.45rem] sm:min-h-[2.75rem]' : ''
+              }`}
+            >
               {listing.title}
             </h2>
           </Link>
 
-          {/* Location & Landmark (Cleanly Aligned) */}
+          {/* Location, Distance & Landmark (Cleanly Aligned) */}
           <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-[#263445] min-w-0">
               <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 self-center" />
               <span className="truncate">{listing.area}, {listing.city}</span>
+              {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
+                <span className="text-[10px] font-extrabold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md shrink-0">
+                  {formatDistanceLabel(distanceKm)}
+                </span>
+              )}
             </div>
             {listing.landmark && (
               <span 
@@ -674,29 +823,34 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
             )}
           </div>
 
-          {/* Facility / Tag Pills */}
-          {((listing.facilities && listing.facilities.length > 0) || (listing.whoCanRent && listing.whoCanRent !== 'Any' && listing.whoCanRent !== 'Anyone')) && (
-            <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+          {/* Facility / Tag Pills (Single crisp row for uniform Room cards) */}
+          {listing.type === 'room' ? (
+            <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto scrollbar-none min-h-[26px]">
               {listing.whoCanRent && listing.whoCanRent !== 'Any' && listing.whoCanRent !== 'Anyone' && (
-                <span className="text-[11px] bg-amber-50 text-amber-900 font-bold px-2 py-0.5 rounded-lg border border-amber-200/90">
+                <span className="text-[11px] bg-amber-50 text-amber-900 font-bold px-2 py-0.5 rounded-lg border border-amber-200/90 shrink-0">
                   {listing.whoCanRent}
                 </span>
               )}
               {listing.facilities?.slice(0, listing.whoCanRent && listing.whoCanRent !== 'Any' && listing.whoCanRent !== 'Anyone' ? 2 : 3).map((f) => (
                 <span 
                   key={f}
-                  className="text-[11px] bg-[#F8FAFC] text-slate-700 font-medium px-2 py-0.5 rounded-lg border border-slate-200/90"
+                  className="text-[11px] bg-[#F8FAFC] text-slate-700 font-medium px-2 py-0.5 rounded-lg border border-slate-200/90 shrink-0"
                 >
                   {f}
                 </span>
               ))}
               {listing.facilities && listing.facilities.length > (listing.whoCanRent && listing.whoCanRent !== 'Any' && listing.whoCanRent !== 'Anyone' ? 2 : 3) && (
-                <span className="text-[11px] text-gray-400 font-semibold self-center ml-0.5">
+                <span className="text-[11px] text-gray-400 font-semibold self-center ml-0.5 shrink-0">
                   +{listing.facilities.length - (listing.whoCanRent && listing.whoCanRent !== 'Any' && listing.whoCanRent !== 'Anyone' ? 2 : 3)} more
                 </span>
               )}
+              {(!listing.facilities || listing.facilities.length === 0) && (!listing.whoCanRent || listing.whoCanRent === 'Any' || listing.whoCanRent === 'Anyone') && (
+                <span className="text-[11px] bg-[#F8FAFC] text-slate-600 font-medium px-2 py-0.5 rounded-lg border border-slate-200/90 shrink-0">
+                  {listing.category}
+                </span>
+              )}
             </div>
-          )}
+          ) : null}
 
           {/* Job Schedule, Shift, 24h Duty, Khana Basna / Food & Lodge, and Deadline Pills */}
           {(listing.jobType || listing.workingHours || listing.workplaceType || listing.is24Hours || listing.hasFoodAndShelter || listing.deadline) && (
@@ -737,6 +891,35 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
                 </span>
               )}
             </div>
+          )}
+
+          {/* Clean See Requirements Action Link for text-based Jobs (hidden for Photo-Only Vacancy Flyers) */}
+          {listing.type === 'job' &&
+            (Boolean(listing.requirements?.trim()) ||
+              !(listing.images || []).some(
+                (src) =>
+                  Boolean(src) &&
+                  !src.startsWith('data:image/svg+xml') &&
+                  !src.includes('images.unsplash.com')
+              )) && (
+            <Link
+              href={`${getListingDetailUrl(listing)}#job-requirements`}
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                  sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
+                }
+              }}
+              className="mt-3 bg-white hover:bg-[#F2F7FF] border border-[#CFE0F5] hover:border-[#073B70]/50 rounded-xl px-3 py-2 transition flex items-center justify-between gap-2 group/req"
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#073B70]">
+                <FileText className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                <span>See Requirements</span>
+              </span>
+              <span className="text-[11px] font-black text-[#FF8500] group-hover/req:translate-x-0.5 transition-transform shrink-0">
+                View Details →
+              </span>
+            </Link>
           )}
 
           {/* Unlocked Contact details */}
@@ -792,6 +975,31 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, fullBleedMobi
             >
               <Share2 className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
             </button>
+
+            {/* Quick Owner Unlist / Delete Controls */}
+            {isOwnerOrAdmin && (
+              <div className="flex items-center gap-1 pl-1 border-l border-gray-200">
+                <button
+                  type="button"
+                  disabled={isManagingPost}
+                  onClick={handleUnlistPost}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                  title="Unlist (hide from Live Feed; manage in Dashboard)"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Unlist</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isManagingPost}
+                  onClick={handleDeletePost}
+                  className="p-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition cursor-pointer disabled:opacity-50"
+                  title="Delete wrong post permanently"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Action Button: WhatsApp vs Taken */}
