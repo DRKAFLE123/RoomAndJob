@@ -9,6 +9,7 @@ import { RoleSetupModal } from '@/components/RoleSetupModal';
 import { PostTypeModal } from '@/components/PostTypeModal';
 import { optimizeMobileImageFile } from '@/lib/imageUtils';
 import { getCoordsForLocation, resolveCountryAndCityFromCoords } from '@/lib/geoUtils';
+import { buildSeoPath } from '@/utils/seoUrl';
 import { STARTER_AREAS, CITIES_CONFIG } from '@/data/starterAreas';
 import { 
   Home, 
@@ -428,8 +429,9 @@ function PostPageContent() {
   const persistDraftToStorage = useCallback(
     (payload: Record<string, any>) => {
       if (typeof window === 'undefined') return false;
+      const storageKey = payload?.postType === 'THOUGHT' ? 'roomandjob_thought_draft' : 'roomandjob_post_draft';
       try {
-        localStorage.setItem('roomandjob_post_draft', JSON.stringify(payload));
+        localStorage.setItem(storageKey, JSON.stringify(payload));
         return true;
       } catch {
         // Fallback if un-uploaded huge base64 images exceed localStorage quota: keep CDN URLs & smaller previews
@@ -437,7 +439,7 @@ function PostPageContent() {
           const compactImages = Array.isArray(payload.images)
             ? payload.images.filter((src: string) => typeof src === 'string' && (!src.startsWith('data:') || src.length < 150000))
             : [];
-          localStorage.setItem('roomandjob_post_draft', JSON.stringify({ ...payload, images: compactImages }));
+          localStorage.setItem(storageKey, JSON.stringify({ ...payload, images: compactImages }));
           return true;
         } catch {
           return false;
@@ -542,7 +544,11 @@ function PostPageContent() {
 
   const handleDiscardDraft = () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('roomandjob_post_draft');
+      if (postType === 'THOUGHT') {
+        localStorage.removeItem('roomandjob_thought_draft');
+      } else {
+        localStorage.removeItem('roomandjob_post_draft');
+      }
     }
     setIsDraftResumed(false);
     setStep(1);
@@ -586,20 +592,27 @@ function PostPageContent() {
 
     let restored = false;
     try {
-      const raw = localStorage.getItem('roomandjob_post_draft');
+      const targetDraftKey =
+        queryType?.toLowerCase() === 'thought' ? 'roomandjob_thought_draft' : 'roomandjob_post_draft';
+      const raw = localStorage.getItem(targetDraftKey);
       if (raw) {
         const d = JSON.parse(raw);
+        const isThoughtDraft = d?.postType === 'THOUGHT';
         const hasMeaningfulDraft = Boolean(
           d?.postType &&
             (d.step || 1) < 5 &&
-            (d.category ||
-              d.title ||
-              d.thoughtContent ||
-              d.price ||
-              d.remarks ||
-              d.requirements ||
-              (Array.isArray(d.images) && d.images.length > 0) ||
-              (d.step || 1) > 1)
+            (isThoughtDraft
+              ? d.title?.trim() ||
+                d.thoughtContent?.trim() ||
+                (Array.isArray(d.images) && d.images.length > 0)
+              : d.category ||
+                d.title ||
+                d.thoughtContent ||
+                d.price ||
+                d.remarks ||
+                d.requirements ||
+                (Array.isArray(d.images) && d.images.length > 0) ||
+                (d.step || 1) > 1)
         );
         const matchesQuery =
           resumeParam || !queryType || queryType.toUpperCase() === String(d.postType).toUpperCase();
@@ -703,36 +716,69 @@ function PostPageContent() {
     hasHydratedDraftRef.current = true;
   }, [queryType, resumeParam]);
 
-  // Auto-save draft automatically whenever user edits any field or changes steps
+  // Auto-save draft automatically whenever user edits, switches apps, goes back, or closes tab/app
   useEffect(() => {
     if (!hasHydratedDraftRef.current) return;
     if (!postType || step >= 5) return;
 
-    const hasMeaningfulProgress = Boolean(
-      category ||
-        title.trim() ||
-        thoughtContent.trim() ||
-        price ||
-        remarks.trim() ||
-        requirements.trim() ||
-        images.length > 0 ||
-        step > 1
-    );
-    if (!hasMeaningfulProgress) return;
+    const hasMeaningfulProgress =
+      postType === 'THOUGHT'
+        ? Boolean(title.trim() || thoughtContent.trim() || images.length > 0)
+        : Boolean(
+            category ||
+              title.trim() ||
+              thoughtContent.trim() ||
+              price ||
+              remarks.trim() ||
+              requirements.trim() ||
+              images.length > 0 ||
+              step > 1
+          );
+
+    if (!hasMeaningfulProgress) {
+      if (postType === 'THOUGHT' && typeof window !== 'undefined') {
+        localStorage.removeItem('roomandjob_thought_draft');
+      }
+      return;
+    }
 
     const payload = buildDraftPayload();
     persistDraftToStorage(payload);
 
-    const handleBeforeUnload = () => {
+    const flushSave = () => {
       persistDraftToStorage(payload);
     };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    window.addEventListener('pagehide', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      window.removeEventListener('pagehide', handleBeforeUnload);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushSave();
+      }
     };
-  }, [postType, step, category, title, thoughtContent, price, remarks, requirements, images, buildDraftPayload, persistDraftToStorage]);
+    window.addEventListener('beforeunload', flushSave);
+    window.addEventListener('pagehide', flushSave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      flushSave();
+      window.removeEventListener('beforeunload', flushSave);
+      window.removeEventListener('pagehide', flushSave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [
+    postType,
+    step,
+    category,
+    title,
+    thoughtContent,
+    price,
+    remarks,
+    requirements,
+    images,
+    currentCountry,
+    city,
+    selectedArea,
+    areaInput,
+    buildDraftPayload,
+    persistDraftToStorage,
+  ]);
 
   // Commission Caps by plan:
   // Free: up to 15%
@@ -985,7 +1031,11 @@ function PostPageContent() {
       }
 
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('roomandjob_post_draft');
+        if (postType === 'THOUGHT') {
+          localStorage.removeItem('roomandjob_thought_draft');
+        } else {
+          localStorage.removeItem('roomandjob_post_draft');
+        }
       }
       clearFeedCache();
       setIsDraftResumed(false);
@@ -1011,13 +1061,13 @@ function PostPageContent() {
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-24 md:pb-8">
         
-        {/* RESUMED DRAFT BANNER */}
-        {isDraftResumed && step < 5 && (
+        {/* RESUMED DRAFT BANNER (Room & Job only — Thoughts auto-save silently without banner clutter) */}
+        {isDraftResumed && postType !== 'THOUGHT' && step < 5 && (
           <div className="mb-4 p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-[#073B70] flex items-center justify-between gap-3 animate-in fade-in">
             <div className="flex items-center gap-2 min-w-0">
               <RotateCcw className="w-4 h-4 text-[#FF8500] shrink-0" />
               <span className="font-bold truncate">
-                Resumed your saved draft{postType !== 'THOUGHT' ? ` at Step ${step} of 4` : ''}. All progress auto-saves.
+                Resumed your saved draft at Step {step} of 4. All progress auto-saves.
               </span>
             </div>
             <button
@@ -1038,84 +1088,110 @@ function PostPageContent() {
           </div>
         )}
 
-        {/* UNIFIED TOP ACTION BAR */}
-        <div className="mb-4 sm:mb-6 flex items-center justify-between gap-2 bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2 sm:p-2.5 shadow-xs">
-          <Link
-            href="/"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-[#F2F5F9] text-xs font-bold text-gray-600 transition"
-          >
-            <ArrowLeft className="w-4 h-4 text-gray-500" />
-            <span className="hidden sm:inline">Back to Feed</span>
-            <span className="sm:hidden">Back</span>
-          </Link>
-
-          {/* Active Post Type with Switch button */}
-          <div className="flex items-center gap-2 bg-[#F8FAFC] border border-[#DDE3EA] rounded-full px-3 py-1">
-            {postType === 'ROOM' && (
-              <span className="flex items-center gap-1.5 text-xs font-black text-[#073B70]">
-                <Home className="w-3.5 h-3.5 text-[#073B70]" />
-                <span>Room / Flat</span>
-              </span>
-            )}
-            {postType === 'JOB' && (
-              <span className="flex items-center gap-1.5 text-xs font-black text-[#FF8500]">
-                <Briefcase className="w-3.5 h-3.5 text-[#FF8500]" />
-                <span>Job Opening</span>
-              </span>
-            )}
-            {postType === 'THOUGHT' && (
-              <span className="flex items-center gap-1.5 text-xs font-black text-[#1E9E5A]">
-                <MessageSquare className="w-3.5 h-3.5 text-[#1E9E5A]" />
-                <span>Community Thought</span>
-              </span>
-            )}
-            {!postType && (
-              <span className="text-xs font-bold text-gray-500">
-                Choose Type
-              </span>
-            )}
+        {/* UNIFIED TOP BAR (Dedicated clean single-row bar for Thought — no Switch & automatic draft save; standard bar for Room/Job) */}
+        {postType === 'THOUGHT' && step < 5 ? (
+          <div className="mb-4 flex items-center justify-between gap-2 bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-xs">
             <button
               type="button"
-              onClick={() => setIsPostTypeModalOpen(true)}
-              className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline ml-0.5 cursor-pointer"
+              onClick={() => {
+                if (title.trim() || thoughtContent.trim() || images.length > 0) {
+                  persistDraftToStorage(buildDraftPayload());
+                }
+                router.push(buildSeoPath({ country: currentCountry, tab: 'thought' }));
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl hover:bg-[#F2F5F9] text-xs font-bold text-gray-600 transition cursor-pointer shrink-0"
             >
-              Switch
+              <ArrowLeft className="w-4 h-4 text-gray-500" />
+              <span>Back</span>
+            </button>
+
+            <div className="flex items-center gap-2 min-w-0">
+              <MessageSquare className="w-4 h-4 text-[#1E9E5A] shrink-0" />
+              <h1 className="text-xs sm:text-sm font-black text-[#073B70] truncate">
+                Write a Thought
+              </h1>
+              <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                Free
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {(title.trim() || thoughtContent.trim() || images.length > 0) ? (
+                <>
+                  <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                    <Check className="w-3 h-3" />
+                    <span>Auto-saved</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDiscardDraft}
+                    className="text-[11px] font-bold text-gray-400 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    title="Clear current draft"
+                  >
+                    Clear
+                  </button>
+                </>
+              ) : (
+                <span className="text-[10px] font-semibold text-gray-400 px-1">Auto-saves</span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mb-4 sm:mb-6 flex items-center justify-between gap-2 bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl p-2 sm:p-2.5 shadow-xs">
+            <Link
+              href="/"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-[#F2F5F9] text-xs font-bold text-gray-600 transition"
+            >
+              <ArrowLeft className="w-4 h-4 text-gray-500" />
+              <span className="hidden sm:inline">Back to Feed</span>
+              <span className="sm:hidden">Back</span>
+            </Link>
+
+            {/* Active Post Type with Switch button */}
+            <div className="flex items-center gap-2 bg-[#F8FAFC] border border-[#DDE3EA] rounded-full px-3 py-1">
+              {postType === 'ROOM' && (
+                <span className="flex items-center gap-1.5 text-xs font-black text-[#073B70]">
+                  <Home className="w-3.5 h-3.5 text-[#073B70]" />
+                  <span>Room / Flat</span>
+                </span>
+              )}
+              {postType === 'JOB' && (
+                <span className="flex items-center gap-1.5 text-xs font-black text-[#FF8500]">
+                  <Briefcase className="w-3.5 h-3.5 text-[#FF8500]" />
+                  <span>Job Opening</span>
+                </span>
+              )}
+              {!postType && (
+                <span className="text-xs font-bold text-gray-500">
+                  Choose Type
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsPostTypeModalOpen(true)}
+                className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline ml-0.5 cursor-pointer"
+              >
+                Switch
+              </button>
+            </div>
+
+            {/* Save Draft */}
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DDE3EA] bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 shadow-2xs cursor-pointer transition active:scale-98"
+              title="Save draft progress in browser"
+            >
+              <Save className="w-3.5 h-3.5 text-gray-500" />
+              <span className="hidden sm:inline">Save Draft</span>
+              <span className="sm:hidden">Draft</span>
             </button>
           </div>
-
-          {/* Save Draft */}
-          <button
-            type="button"
-            onClick={handleSaveDraft}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DDE3EA] bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 shadow-2xs cursor-pointer transition active:scale-98"
-            title="Save draft progress in browser"
-          >
-            <Save className="w-3.5 h-3.5 text-gray-500" />
-            <span className="hidden sm:inline">Save Draft</span>
-            <span className="sm:hidden">Draft</span>
-          </button>
-        </div>
+        )}
 
         {/* STREAMLINED THOUGHT COMPOSER (WHEN postType === 'THOUGHT' && step < 5) */}
         {postType === 'THOUGHT' && step < 5 ? (
           <form onSubmit={handleSubmit} noValidate className="space-y-4 animate-in fade-in duration-200">
-            {/* Thin & Clean Thought Header Bar */}
-            <div className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#1E9E5A]/10 text-[#1E9E5A] flex items-center justify-center shrink-0">
-                  <MessageSquare className="w-4 h-4" />
-                </div>
-                <div className="flex items-center gap-2 min-w-0">
-                  <h1 className="text-sm sm:text-base font-black text-[#073B70] truncate">
-                    Community Chautari
-                  </h1>
-                  <span className="text-[10px] font-bold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-                    100% Free
-                  </span>
-                </div>
-              </div>
-            </div>
-
             {error && (
               <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#D93025] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0" />
