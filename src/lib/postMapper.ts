@@ -38,6 +38,8 @@ export function mapApiPostToListing(p: any): Listing {
     p.thoughtContent?.trim() ||
     (listingType === 'thought' ? rawDesc : undefined);
 
+  const parsedJobSections = listingType === 'job' ? parseStructuredJobSections(requirements) : null;
+
   return {
     id: p.id.startsWith('post_') ? p.id.replace('post_', '') : p.id,
     type: listingType,
@@ -46,6 +48,8 @@ export function mapApiPostToListing(p: any): Listing {
     description: rawDesc || undefined,
     price: p.price,
     pricePeriod: p.pricePeriod || 'month',
+    experience: p.experience || parsedJobSections?.experience || undefined,
+    qualification: p.qualification || parsedJobSections?.qualification || undefined,
     commissionAmount: p.commissionAmount ?? Math.round(p.price * (p.commissionPercent ?? 0) / 100),
     commissionPercent: p.commissionPercent ?? 0,
     country: p.country || 'Nepal',
@@ -60,6 +64,11 @@ export function mapApiPostToListing(p: any): Listing {
     posterRole: p.poster?.isStudentVerified ? 'Student Poster' : 'Local Resident',
     posterType: resolvedPosterType,
     posterAvatar: p.poster?.avatarUrl || undefined,
+    posterBio: p.poster?.bio || undefined,
+    posterCoverUrl: p.poster?.coverUrl || undefined,
+    posterFollowersCount: typeof p.posterFollowersCount === 'number' ? p.posterFollowersCount : p.poster?._count?.followers,
+    isFollowingPoster: typeof p.isFollowingPoster === 'boolean' ? p.isFollowingPoster : undefined,
+    isFollowedByPoster: typeof p.isFollowedByPoster === 'boolean' ? p.isFollowedByPoster : undefined,
     posterPhone: p.poster?.phone || '',
     posterPlan: p.poster?.plan,
     isStudentVerified: p.poster?.isStudentVerified,
@@ -140,6 +149,73 @@ export function removeCachedFeedListing(id: string): void {
       );
     }
   } catch {}
+}
+
+export interface StructuredJobSections {
+  experience?: string;
+  qualification?: string;
+  aboutRole?: string;
+  responsibilities?: string;
+  skills?: string;
+  benefits?: string;
+  additionalNotes?: string;
+}
+
+/**
+ * Extracts structured LinkedIn-style sections from stored Job requirements markdown.
+ */
+export function parseStructuredJobSections(text?: string | null): StructuredJobSections {
+  if (!text || !text.trim()) return {};
+
+  const result: StructuredJobSections = {};
+  const lines = text.split('\n');
+  let currentKey: keyof StructuredJobSections = 'additionalNotes';
+  const buffers: Record<keyof StructuredJobSections, string[]> = {
+    experience: [],
+    qualification: [],
+    aboutRole: [],
+    responsibilities: [],
+    skills: [],
+    benefits: [],
+    additionalNotes: [],
+  };
+
+  const matchHeader = (line: string): { key: keyof StructuredJobSections; rest: string } | null => {
+    const trimmed = line.trim();
+    const patterns: Array<[RegExp, keyof StructuredJobSections]> = [
+      [/^\*\*Experience(?:\s+Required)?:\*\*\s*(.*)$/i, 'experience'],
+      [/^\*\*(?:Minimum\s+)?Qualification(?:\s*\/\s*Education)?:\*\*\s*(.*)$/i, 'qualification'],
+      [/^\*\*About(?:\s+the)?\s+Role:\*\*\s*(.*)$/i, 'aboutRole'],
+      [/^\*\*(?:Key\s+)?Responsibilities:\*\*\s*(.*)$/i, 'responsibilities'],
+      [/^\*\*(?:Required\s+)?Skills(?:\s*&\s*Competencies)?:\*\*\s*(.*)$/i, 'skills'],
+      [/^\*\*(?:Perks\s*&\s*)?Benefits:\*\*\s*(.*)$/i, 'benefits'],
+      [/^\*\*Additional\s+Requirements:\*\*\s*(.*)$/i, 'additionalNotes'],
+    ];
+    for (const [regex, key] of patterns) {
+      const m = trimmed.match(regex);
+      if (m) return { key, rest: (m[1] || '').trim() };
+    }
+    return null;
+  };
+
+  for (const line of lines) {
+    const matched = matchHeader(line);
+    if (matched) {
+      currentKey = matched.key;
+      if (matched.rest) {
+        buffers[currentKey].push(matched.rest);
+      }
+    } else {
+      buffers[currentKey].push(line);
+    }
+  }
+
+  (Object.keys(buffers) as Array<keyof StructuredJobSections>).forEach((k) => {
+    const joined = buffers[k].join('\n').trim();
+    if (joined) result[k] = joined;
+  });
+
+  return result;
 }
 
 export function clearFeedCache(): void {

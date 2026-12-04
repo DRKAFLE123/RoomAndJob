@@ -30,6 +30,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
+import { FollowButton } from '@/components/FollowButton';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
 import { formatDistanceLabel } from '@/lib/geoUtils';
@@ -359,39 +360,16 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </div>
         </div>
 
-        {/* Customer-Facing Service Charge Badge (Switches to converted amount on hover or tap) */}
-        <div className="flex flex-col items-end flex-shrink-0">
-          {listing.commissionPercent === 0 ? (
-            <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl text-xs font-bold text-[#1E9E5A] shadow-2xs">
-              <Check className="w-3.5 h-3.5 text-[#1E9E5A]" />
-              <span>0% Free</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onMouseEnter={() => setIsFeeHovered(true)}
-              onMouseLeave={() => setIsFeeHovered(false)}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setShowFeeAmount((prev) => !prev);
-              }}
-              className="inline-flex items-center gap-1 bg-[#FFF8F0] hover:bg-[#FFEED9] border border-[#FF8500]/30 hover:border-[#FF8500] px-2.5 py-1 rounded-xl text-xs font-bold text-[#073B70] shadow-2xs transition-all active:scale-95 cursor-pointer"
-              title={`Click or hover to toggle between ${listing.commissionPercent}% and ${formatPrice(feeAmount, listing.city)}`}
-            >
-              <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
-              <span className="transition-all duration-200">
-                {isDisplayingAmount ? formatPrice(feeAmount, listing.city) : `${listing.commissionPercent}% Fee`}
-              </span>
-            </button>
-          )}
-          <span className="text-[10px] text-gray-400 font-medium mt-0.5 pr-0.5 select-none">
-            {listing.commissionPercent === 0 
-              ? 'Direct deal (Free)' 
-              : isDisplayingAmount 
-              ? `${listing.commissionPercent}% one-time fee` 
-              : 'One-Time service fee'}
-          </span>
+        {/* Follow Poster Button cleanly positioned at Top Right */}
+        <div className="flex items-center flex-shrink-0">
+          <FollowButton
+            targetUserId={listing.posterId}
+            targetName={listing.posterName}
+            initialIsFollowing={listing.isFollowingPoster}
+            initialFollowsYou={listing.isFollowedByPoster}
+            initialFollowersCount={listing.posterFollowersCount}
+            compact
+          />
         </div>
 
       </div>
@@ -755,19 +733,30 @@ export const ListingCard: React.FC<ListingCardProps> = ({
       {/* 3. CARD CONTENT DETAILS (Price / Monthly Rent neatly managed in body so small photos are never overlapped) */}
       <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5">
         <div>
-          {/* Clean Monthly Rent / Salary Row */}
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            {listing.type === 'job' && listing.price === 0 ? (
-              <>
-                <span className="text-sm sm:text-base font-black text-[#073B70]">
+          {/* Clean Monthly Rent / Salary Row (Price on Left, One-Time Service Charge on Right) */}
+          <div className="flex items-start justify-between gap-2 mb-1.5">
+            <div className="min-w-0">
+              {listing.type === 'job' && listing.pricePeriod === 'negotiable' ? (
+                listing.price > 0 ? (
+                  <div className="inline-flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm sm:text-base font-black text-[#073B70]">
+                      {formatPrice(listing.price, listing.city)}
+                    </span>
+                    <span className="text-[11px] text-gray-500 font-semibold">/month</span>
+                    <span className="text-[10px] font-black text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                      Negotiable
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-sm sm:text-base font-black text-[#073B70] block">
+                    Salary Negotiable
+                  </span>
+                )
+              ) : listing.type === 'job' && listing.price === 0 ? (
+                <span className="text-sm sm:text-base font-black text-[#073B70] block">
                   {/intern/i.test(listing.jobType || '') ? 'Unpaid Intern' : 'Unpaid'}
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
-                  Compensation
-                </span>
-              </>
-            ) : (
-              <>
+              ) : (
                 <div className="inline-flex items-baseline gap-1">
                   <span className="text-sm sm:text-base font-black text-[#073B70]">
                     {formatPrice(listing.price, listing.city)}
@@ -776,11 +765,50 @@ export const ListingCard: React.FC<ListingCardProps> = ({
                     /{listing.pricePeriod || 'month'}
                   </span>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
-                  {listing.type === 'room' ? 'Monthly Rent' : 'Monthly Salary'}
-                </span>
-              </>
-            )}
+              )}
+              <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 block mt-0.5">
+                {listing.type === 'room'
+                  ? 'Monthly Rent'
+                  : listing.price === 0
+                  ? 'Compensation'
+                  : 'Monthly Salary'}
+              </span>
+            </div>
+
+            {/* One-Time Service Charge / 0% Free Badge right beside Rent / Salary */}
+            <div className="flex flex-col items-end flex-shrink-0">
+              {listing.commissionPercent === 0 ? (
+                <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl text-[11px] font-bold text-[#1E9E5A] shadow-2xs">
+                  <Check className="w-3.5 h-3.5 text-[#1E9E5A]" />
+                  <span>0% Free</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onMouseEnter={() => setIsFeeHovered(true)}
+                  onMouseLeave={() => setIsFeeHovered(false)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowFeeAmount((prev) => !prev);
+                  }}
+                  className="inline-flex items-center gap-1 bg-[#FFF8F0] hover:bg-[#FFEED9] border border-[#FF8500]/30 hover:border-[#FF8500] px-2.5 py-1 rounded-xl text-[11px] font-bold text-[#073B70] shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  title={`Click or hover to toggle between ${listing.commissionPercent}% and ${formatPrice(feeAmount, listing.city)}`}
+                >
+                  <Coins className="w-3.5 h-3.5 text-[#FF8500] shrink-0" />
+                  <span className="transition-all duration-200">
+                    {isDisplayingAmount ? formatPrice(feeAmount, listing.city) : `${listing.commissionPercent}% Fee`}
+                  </span>
+                </button>
+              )}
+              <span className="text-[10px] text-gray-400 font-medium mt-0.5 pr-0.5 select-none">
+                {listing.commissionPercent === 0
+                  ? 'Direct deal (Free)'
+                  : isDisplayingAmount
+                  ? `${listing.commissionPercent}% one-time fee`
+                  : 'One-Time service fee'}
+              </span>
+            </div>
           </div>
 
           {/* Title */}
@@ -852,8 +880,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             </div>
           ) : null}
 
-          {/* Job Schedule, Shift, 24h Duty, Khana Basna / Food & Lodge, and Deadline Pills */}
-          {(listing.jobType || listing.workingHours || listing.workplaceType || listing.is24Hours || listing.hasFoodAndShelter || listing.deadline) && (
+          {/* Job Schedule, Experience, Qualification, Shift, 24h Duty, Khana Basna / Food & Lodge, and Deadline Pills */}
+          {(listing.jobType || listing.workingHours || listing.workplaceType || listing.is24Hours || listing.hasFoodAndShelter || listing.deadline || listing.experience || listing.qualification) && (
             <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
               {listing.is24Hours ? (
                 <span className="text-[11px] bg-blue-50 text-[#073B70] font-bold px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1">
@@ -874,6 +902,16 @@ export const ListingCard: React.FC<ListingCardProps> = ({
                     </span>
                   )}
                 </>
+              )}
+              {listing.experience && (
+                <span className="text-[11px] bg-indigo-50 text-indigo-800 font-bold px-2 py-0.5 rounded-md border border-indigo-200/80">
+                  Exp: {listing.experience}
+                </span>
+              )}
+              {listing.qualification && (
+                <span className="text-[11px] bg-purple-50 text-purple-800 font-bold px-2 py-0.5 rounded-md border border-purple-200/80">
+                  Qual: {listing.qualification}
+                </span>
               )}
               {listing.hasFoodAndShelter && (
                 <span className="text-[11px] bg-emerald-50 text-[#1E9E5A] font-bold px-2 py-0.5 rounded-md border border-emerald-200">

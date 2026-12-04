@@ -95,7 +95,6 @@ export default function PosterDashboardPage() {
   const [myListings, setMyListings] = useState<PosterListing[]>([]);
   const [isLoadingMyListings, setIsLoadingMyListings] = useState<boolean>(true);
   const [savedListings] = useState<Array<{ id: string; title: string; area: string; city: string; price: number; image?: string; type: 'room' | 'job' }>>([]);
-  const [pendingHolds] = useState<Array<{ id: string; listingTitle: string; seekerName: string; seekerPhone: string; remainingText: string; feeAmount: number; feePercent: number }>>([]);
 
   // Seeker Questions & Comments (zero until real questions exist)
   const [inquiries, setInquiries] = useState<Array<{
@@ -1149,53 +1148,6 @@ export default function PosterDashboardPage() {
                 </div>
               ))}
             </div>
-          )}
-        </div>
-
-        {/* 3. PAYMENTS & HOLDS (48–72h WINDOW) SECTION */}
-        <div id="holds" className="bg-[#FFFFFF] border border-[#DDE3EA] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2F5F9] pb-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-blue-600" />
-                <h2 className="text-base sm:text-lg font-black text-[#263445]">
-                  Payments &amp; Holds (48–72h Confirmation Window)
-                </h2>
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Deals awaiting physical room inspection or job commencement before status is locked.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-1 rounded-xl self-start sm:self-auto">
-              <span className="text-xs font-bold text-blue-800">{pendingHolds.length} Deals in Inspection</span>
-            </div>
-          </div>
-
-          {/* Mediator Transparency Banner */}
-          <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl flex items-start gap-2.5 text-xs text-[#073B70]">
-            <Lock className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-            <div>
-              <strong>Pure Mediator Clarification:</strong> RoomAndJob does not hold seeker money or deposits in custody. All service fees and rent are paid directly between Seeker and Poster. The <strong>48–72h Hold Window</strong> is the mutual verification safety period where seekers can report discrepancies before the deal is officially registered as completed.
-            </div>
-          </div>
-
-          {pendingHolds.length === 0 ? (
-            <div className="py-6 text-center text-xs text-gray-400">
-              No pending holds or inspections right now.
-            </div>
-          ) : (
-            pendingHolds.map((hold) => (
-              <div key={hold.id} className="p-4 rounded-2xl border border-blue-200 bg-[#F8FAFC] space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-extrabold text-[#073B70] block">{hold.listingTitle}</span>
-                    <span className="text-gray-500 text-[11px]">
-                      Seeker: <strong>{hold.seekerName}</strong> • Phone: {hold.seekerPhone}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))
           )}
         </div>
 

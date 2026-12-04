@@ -18,6 +18,8 @@ export interface AuthUser {
   rating?: number;
   dealsCompleted?: number;
   avatarUrl?: string | null;
+  bio?: string | null;
+  coverUrl?: string | null;
   wallet?: {
     balance: number;
     pendingBalance: number;

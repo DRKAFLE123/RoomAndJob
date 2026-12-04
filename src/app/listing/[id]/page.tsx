@@ -13,7 +13,8 @@ import { useAuth } from '@/context/AuthContext';
 import { Listing, ReviewItem, ListingComment } from '@/types';
 import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
-import { mapApiPostToListing, clearFeedCache } from '@/lib/postMapper';
+import { mapApiPostToListing, clearFeedCache, parseStructuredJobSections } from '@/lib/postMapper';
+import { FollowButton } from '@/components/FollowButton';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -33,6 +34,7 @@ import {
   ArrowRight,
   Calendar,
   Building,
+  Building2,
   UserCheck,
   AlertTriangle,
   CreditCard,
@@ -53,7 +55,11 @@ import {
   Bookmark,
   AlertCircle,
   EyeOff,
-  Trash2
+  Trash2,
+  Award,
+  GraduationCap,
+  Sparkles,
+  ListChecks
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 
@@ -880,11 +886,33 @@ export default function ListingDetailPage() {
               <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs text-gray-500 block">
-                    {listing.type === 'thought' ? 'Post Model' : listing.type === 'room' ? 'Monthly Rent' : 'Monthly Salary'}
+                    {listing.type === 'thought'
+                      ? 'Post Model'
+                      : listing.type === 'room'
+                      ? 'Monthly Rent'
+                      : listing.pricePeriod === 'negotiable' && listing.price === 0
+                      ? 'Compensation'
+                      : listing.pricePeriod === 'negotiable'
+                      ? 'Monthly Salary (Negotiable)'
+                      : 'Monthly Salary'}
                   </span>
-                  <div className="text-2xl font-black text-[#073B70]">
+                  <div className="text-2xl font-black text-[#073B70] flex flex-wrap items-center gap-2">
                     {listing.type === 'thought' ? (
                       <span className="text-lg sm:text-xl font-black text-[#073B70]">Free Community Post</span>
+                    ) : listing.type === 'job' && listing.pricePeriod === 'negotiable' ? (
+                      listing.price > 0 ? (
+                        <>
+                          <span>
+                            {formatPrice(listing.price, listing.city)}
+                            <span className="text-xs text-gray-500 font-normal">/month</span>
+                          </span>
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-[#1E9E5A] border border-emerald-200">
+                            Negotiable
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-lg sm:text-xl font-black text-[#073B70]">Salary Negotiable</span>
+                      )
                     ) : listing.type === 'job' && listing.price === 0 ? (
                       <span className="text-lg sm:text-xl font-black text-[#073B70]">
                         {/intern/i.test(listing.jobType || '') ? 'Unpaid Intern' : 'Unpaid'}
@@ -928,24 +956,233 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
-              {/* Job Requirements & Qualifications (Shown when text-based job or explicitly provided; hidden for Express Vacancy Photo jobs) */}
-              {listing.type === 'job' && (listing.requirements || galleryImages.length === 0) && (
-                <div id="job-requirements" className="pt-3 border-t border-[#F2F5F9] space-y-2 scroll-mt-24">
-                  <h3 className="text-xs font-bold text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
-                    <Briefcase className="w-4 h-4 text-[#FF8500]" />
-                    <span>Job Requirements &amp; Qualifications</span>
-                  </h3>
-                  <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] text-xs sm:text-sm text-[#263445] font-medium">
-                    {listing.requirements ? (
-                      renderFormattedRequirements(listing.requirements)
-                    ) : (
-                      <span className="text-gray-500 italic">
-                        General {listing.category} opening. Contact the employer directly via WhatsApp or Call for specific requirements.
-                      </span>
+              {/* Structured LinkedIn-style Job Overview, Experience, Qualification & Employer Card */}
+              {listing.type === 'job' && (listing.requirements || listing.experience || listing.qualification || galleryImages.length === 0) && (() => {
+                const jobSections = parseStructuredJobSections(listing.requirements);
+                const expText = listing.experience || jobSections.experience;
+                const qualText = listing.qualification || jobSections.qualification;
+                const hasStructuredSections = Boolean(
+                  expText ||
+                  qualText ||
+                  jobSections.aboutRole ||
+                  jobSections.responsibilities ||
+                  jobSections.skills ||
+                  jobSections.benefits
+                );
+                const splitBulletLines = (raw: string) =>
+                  raw
+                    .split('\n')
+                    .map((line) => line.replace(/^[•\-\*]\s*/, '').trim())
+                    .filter(Boolean);
+                const skillsList = jobSections.skills
+                  ? jobSections.skills
+                      .split(/[,\n]+/)
+                      .map((s) => s.replace(/^[•\-\*]\s*/, '').trim())
+                      .filter(Boolean)
+                  : [];
+
+                return (
+                  <div id="job-requirements" className="pt-3 border-t border-[#F2F5F9] space-y-4 scroll-mt-24">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="text-xs sm:text-sm font-black text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                        <Briefcase className="w-4 h-4 text-[#FF8500]" />
+                        <span>About the Job &amp; Qualifications</span>
+                      </h3>
+                      {listing.pricePeriod === 'negotiable' && (
+                        <span className="text-[11px] font-black text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          Salary Negotiable
+                        </span>
+                      )}
+                    </div>
+
+                    {/* LinkedIn-style Quick Highlights Grid (Experience, Qualification, Mode, Openings) */}
+                    {(expText || qualText || listing.workplaceType || listing.jobType) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {expText && (
+                          <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-white border border-indigo-200 flex items-center justify-center shrink-0 text-indigo-700 shadow-2xs">
+                              <Award className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wide text-indigo-700/80 block">
+                                Experience Required
+                              </span>
+                              <span className="text-sm font-black text-[#263445]">{expText}</span>
+                            </div>
+                          </div>
+                        )}
+                        {qualText && (
+                          <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-white border border-purple-200 flex items-center justify-center shrink-0 text-purple-700 shadow-2xs">
+                              <GraduationCap className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wide text-purple-700/80 block">
+                                Minimum Qualification
+                              </span>
+                              <span className="text-sm font-black text-[#263445]">{qualText}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
+
+                    {hasStructuredSections ? (
+                      <div className="space-y-4">
+                        {jobSections.aboutRole && (
+                          <div className="p-4 sm:p-5 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] space-y-2">
+                            <h4 className="text-xs font-black text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                              <FileText className="w-4 h-4 text-[#FF8500]" />
+                              <span>About the Role</span>
+                            </h4>
+                            <p className="text-xs sm:text-sm text-[#263445] whitespace-pre-line leading-relaxed font-medium">
+                              {jobSections.aboutRole}
+                            </p>
+                          </div>
+                        )}
+
+                        {jobSections.responsibilities && (
+                          <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#DDE3EA] space-y-2.5">
+                            <h4 className="text-xs font-black text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                              <ListChecks className="w-4 h-4 text-[#FF8500]" />
+                              <span>Key Responsibilities</span>
+                            </h4>
+                            <ul className="space-y-2">
+                              {splitBulletLines(jobSections.responsibilities).map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-[#263445] leading-relaxed">
+                                  <Check className="w-4 h-4 text-[#1E9E5A] shrink-0 mt-0.5" />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {skillsList.length > 0 && (
+                          <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#DDE3EA] space-y-2.5">
+                            <h4 className="text-xs font-black text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                              <CheckCircle2 className="w-4 h-4 text-[#FF8500]" />
+                              <span>Required Skills</span>
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {skillsList.map((skill, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-3 py-1 rounded-full bg-[#F2F5F9] border border-[#DDE3EA] text-xs font-bold text-[#073B70]"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {jobSections.benefits && (
+                          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2">
+                            <h4 className="text-xs font-black text-[#1E9E5A] uppercase tracking-wider flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-[#1E9E5A]" />
+                              <span>Perks &amp; Benefits</span>
+                            </h4>
+                            <p className="text-xs sm:text-sm text-[#263445] whitespace-pre-line leading-relaxed font-medium">
+                              {jobSections.benefits}
+                            </p>
+                          </div>
+                        )}
+
+                        {jobSections.additionalNotes && (
+                          <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] text-xs sm:text-sm text-[#263445] font-medium space-y-1.5">
+                            <h4 className="text-xs font-black text-[#073B70] uppercase tracking-wider">
+                              Additional Job Details
+                            </h4>
+                            {renderFormattedRequirements(jobSections.additionalNotes)}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5] text-xs sm:text-sm text-[#263445] font-medium">
+                        {listing.requirements ? (
+                          renderFormattedRequirements(listing.requirements)
+                        ) : (
+                          <span className="text-gray-500 italic">
+                            General {listing.category} opening. Contact the employer directly via WhatsApp or Call for specific requirements.
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Inline About the Employer / Company / Person Profile Card (reuses existing profile & verification) */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#F8FAFC] to-blue-50/40 border border-[#DDE3EA] space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h4 className="text-xs font-black text-[#073B70] uppercase tracking-wider flex items-center gap-1.5">
+                          <Building2 className="w-4 h-4 text-[#FF8500]" />
+                          <span>
+                            {listing.posterType === 'agency' ? 'About the Company / Agency' : 'About the Employer / Poster'}
+                          </span>
+                        </h4>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                            listing.posterType === 'agency'
+                              ? 'bg-blue-50 text-[#073B70] border-blue-200'
+                              : 'bg-gray-100 text-gray-700 border-gray-200'
+                          }`}
+                        >
+                          <span>{listing.posterType === 'agency' ? 'Company / Agency [A]' : 'Individual Employer [P]'}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-2xl bg-[#073B70] text-white flex items-center justify-center font-black text-lg overflow-hidden shrink-0 shadow-xs">
+                            {listing.posterAvatar ? (
+                              <img
+                                src={listing.posterAvatar}
+                                alt={listing.posterName}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span>{listing.posterName.charAt(0)}</span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-extrabold text-sm sm:text-base text-[#263445] truncate">
+                                {listing.posterName}
+                              </span>
+                              {(listing.isBadgeVerified || listing.posterPlan === 'BUSINESS' || listing.isStudentVerified) && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-blue-50 text-[#073B70] border border-blue-200">
+                                  <ShieldCheck className="w-3.5 h-3.5 text-[#1E9E5A]" />
+                                  <span>Verified</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              ★ {averageRating} ({reviews.length} reviews) · {listing.dealsCompleted} deals closed
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                          <FollowButton
+                            targetUserId={listing.posterId}
+                            targetName={listing.posterName}
+                            initialIsFollowing={listing.isFollowingPoster}
+                            initialFollowsYou={listing.isFollowedByPoster}
+                            initialFollowersCount={listing.posterFollowersCount}
+                            compact={false}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setIsSeeAllUserListingsOpen(true)}
+                            className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F2F7FF] border border-[#CFE0F5] text-xs font-bold text-[#073B70] transition shrink-0 cursor-pointer"
+                          >
+                            View all openings ({allUserListings.length}) &rarr;
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Facilities / Amenities (Rooms only, and only when at least 1 facility exists) */}
               {listing.type === 'room' && listing.facilities && listing.facilities.length > 0 && (
@@ -1006,6 +1243,24 @@ export default function ListingDetailPage() {
                   <div>
                     <span className="text-gray-400 block mb-0.5">Suitable For:</span>
                     <span className="font-bold text-[#073B70]">{listing.whoCanRent}</span>
+                  </div>
+                )}
+                {listing.type === 'job' && listing.experience && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Experience:</span>
+                    <span className="font-bold text-[#073B70]">{listing.experience}</span>
+                  </div>
+                )}
+                {listing.type === 'job' && listing.qualification && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Qualification:</span>
+                    <span className="font-bold text-[#073B70]">{listing.qualification}</span>
+                  </div>
+                )}
+                {listing.type === 'job' && listing.workplaceType && (
+                  <div>
+                    <span className="text-gray-400 block mb-0.5">Workplace Mode:</span>
+                    <span className="font-bold text-[#073B70]">{listing.workplaceType}</span>
                   </div>
                 )}
                 {listing.type === 'job' && (galleryImages.length === 0 || Boolean(listing.requirements) || (listing.vacancies && listing.vacancies > 1)) && (
@@ -1191,9 +1446,19 @@ export default function ListingDetailPage() {
 
             {/* Poster Profile Card */}
             <div className="bg-[#FFFFFF] -mx-3 sm:mx-0 rounded-none sm:rounded-3xl border-y sm:border border-[#DDE3EA] p-4 sm:p-6 shadow-xs space-y-4">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
-                Posted By
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
+                  Posted By
+                </span>
+                <FollowButton
+                  targetUserId={listing.posterId}
+                  targetName={listing.posterName}
+                  initialIsFollowing={listing.isFollowingPoster}
+                  initialFollowsYou={listing.isFollowedByPoster}
+                  initialFollowersCount={listing.posterFollowersCount}
+                  compact
+                />
+              </div>
 
               <div className="flex items-center gap-3">
                 <button

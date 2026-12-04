@@ -24,6 +24,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
+import { FollowButton } from '@/components/FollowButton';
 import { formatCompactTime } from '@/components/ListingCard';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
@@ -299,15 +300,29 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
               </div>
             </div>
 
-            {/* Category Pill Tag */}
-            <div className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center gap-1 sm:gap-1.5 shrink-0 ${catTheme.bg}`}>
-              {catTheme.icon}
-              <span>{thought.category}</span>
+            {/* Follow Button cleanly placed at Top Right */}
+            <div className="flex items-center shrink-0">
+              <FollowButton
+                targetUserId={thought.posterId}
+                targetName={thought.posterName}
+                initialIsFollowing={thought.isFollowingPoster}
+                initialFollowsYou={thought.isFollowedByPoster}
+                initialFollowersCount={thought.posterFollowersCount}
+                compact
+              />
             </div>
           </div>
 
           {/* 2. THOUGHT BODY & DISCUSSION CONTENT */}
           <div className="space-y-2">
+            {/* Compact Thought Category Tag in small font */}
+            <div className="flex items-center gap-1.5">
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border leading-tight ${catTheme.bg}`}>
+                {catTheme.icon}
+                <span>{thought.category}</span>
+              </span>
+            </div>
+
             <h3 className="font-extrabold text-sm sm:text-base text-[#073B70] leading-snug group-hover:text-[#FF8500] transition-colors">
               {thought.title}
             </h3>

@@ -9,12 +9,13 @@ import { ThoughtCard } from '@/components/ThoughtCard';
 import { HeroBannerCarousel } from '@/components/HeroBannerCarousel';
 import { PostTypeModal } from '@/components/PostTypeModal';
 import { FeedLeftSidebar } from '@/components/FeedLeftSidebar';
+import { ProfileSidebarCard } from '@/components/ProfileSidebarCard';
 import { FeedRightSidebar } from '@/components/FeedRightSidebar';
 import { InFeedAdSlider } from '@/components/InFeedAdSlider';
 import { UpgradePackageModal } from '@/components/UpgradePackageModal';
 import { Footer } from '@/components/Footer';
 import { useAuth } from '@/context/AuthContext';
-import { Listing } from '@/types';
+import { Listing, NetworkProfileSummary } from '@/types';
 import { buildSeoPath, parseSeoPath } from '@/utils/seoUrl';
 import {
   mapApiPostToListing,
@@ -28,6 +29,7 @@ import {
   getListingDistanceKm,
   resolveCountryAndCityFromCoords,
 } from '@/lib/geoUtils';
+import { computeFacetCounts, matchesBaseFilters } from '@/lib/filterCounts';
 import { 
   ShieldAlert, 
   Coins, 
@@ -63,6 +65,47 @@ export default function HomePage() {
 
   const [currentCountry, setCurrentCountry] = useState<string>(initialSeoState.country || 'Nepal');
   const [selectedCity, setSelectedCity] = useState<string>(initialSeoState.city || 'All Cities');
+
+  const [networkSummary, setNetworkSummary] = useState<{
+    myStats: { followersCount: number; followingCount: number; postsCount: number };
+    pendingFollowBackCount: number;
+    recentFollowers: NetworkProfileSummary[];
+    suggestions: NetworkProfileSummary[];
+  }>({
+    myStats: { followersCount: 0, followingCount: 0, postsCount: 0 },
+    pendingFollowBackCount: 0,
+    recentFollowers: [],
+    suggestions: [],
+  });
+
+  const loadNetworkSummary = useCallback(async (countryVal: string, cityVal: string) => {
+    try {
+      const qs = new URLSearchParams();
+      if (countryVal) qs.set('country', countryVal);
+      if (cityVal && cityVal !== 'All Cities') qs.set('city', cityVal);
+      const res = await fetch(`/api/network?${qs.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setNetworkSummary({
+          myStats: data.myStats || { followersCount: 0, followingCount: 0, postsCount: 0 },
+          pendingFollowBackCount: data.pendingFollowBackCount || 0,
+          recentFollowers: Array.isArray(data.recentFollowers) ? data.recentFollowers : [],
+          suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+        });
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadNetworkSummary(currentCountry, selectedCity);
+  }, [currentCountry, selectedCity, user?.id, loadNetworkSummary]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFollowSync = () => loadNetworkSummary(currentCountry, selectedCity);
+    window.addEventListener('roomandjob_follow_updated', handleFollowSync);
+    return () => window.removeEventListener('roomandjob_follow_updated', handleFollowSync);
+  }, [currentCountry, selectedCity, loadNetworkSummary]);
   const [activeTab, setActiveTab] = useState<'all' | 'room' | 'job' | 'thought'>(initialSeoState.tab || 'all');
   const [selectedCategory, setSelectedCategory] = useState<string>(initialSeoState.category || '');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -431,94 +474,40 @@ export default function HomePage() {
     return map;
   }, [allListings, userCoords]);
 
+  const filterParams = useMemo(
+    () => ({
+      currentCountry,
+      selectedCity,
+      selectedCategory,
+      activeTab,
+      commissionFilter,
+      verifiedOnly,
+      jobShiftFilter,
+      jobTypeFilter,
+      committedSearchQuery,
+    }),
+    [
+      currentCountry,
+      selectedCity,
+      selectedCategory,
+      activeTab,
+      commissionFilter,
+      verifiedOnly,
+      jobShiftFilter,
+      jobTypeFilter,
+      committedSearchQuery,
+    ]
+  );
+
+  // Faceted City & Category counts for Jobs / Rooms / Thoughts filter dropdowns
+  const { cityCounts, categoryCounts } = useMemo(
+    () => computeFacetCounts(allListings, filterParams),
+    [allListings, filterParams]
+  );
+
   // Filter & Sort listings based on Country, City, Tab, Search query, Category, Verified, and Price / Nearest Sort
   const filteredListings = useMemo(() => {
-    const list = allListings.filter((item) => {
-      // Country matching
-      const itemCountry = item.country || (
-        ['Delhi NCR', 'Delhi', 'New Delhi', 'Mumbai', 'Bengaluru', 'Bangalore', 'Pune', 'Hyderabad', 'Kolkata', 'Chandigarh'].includes(item.city)
-          ? 'India'
-          : ['Seoul', 'Ansan', 'Suwon', 'Busan', 'Daegu'].includes(item.city)
-          ? 'South Korea'
-          : ['Tokyo', 'Osaka', 'Nagoya', 'Fukuoka', 'Yokohama'].includes(item.city)
-          ? 'Japan'
-          : 'Nepal'
-      );
-      const countryMatches = itemCountry.toLowerCase() === currentCountry.toLowerCase();
-
-      // City matching
-      const cityMatches = selectedCity === 'All Cities' || item.city.toLowerCase() === selectedCity.toLowerCase();
-      
-      // Tab matching
-      const tabMatches = activeTab === 'all' || item.type === activeTab;
-
-      // Category matching
-      const catMatches = !selectedCategory || item.category === selectedCategory;
-
-      // Search query matching (area, title, category, landmark) for committed main feed
-      const q = (committedSearchQuery || '').toLowerCase().trim();
-      const searchMatches = !q || 
-        item.title.toLowerCase().includes(q) ||
-        item.area.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        (item.landmark && item.landmark.toLowerCase().includes(q));
-
-      // Verified only
-      const verifiedMatches = !verifiedOnly || item.isStudentVerified || item.isPhoneVerified;
-
-      // Commission matching
-      let commissionMatches = true;
-      if (commissionFilter === '0') {
-        commissionMatches = item.commissionPercent === 0;
-      } else if (commissionFilter === 'low') {
-        commissionMatches = item.commissionPercent > 0 && item.commissionPercent <= 10;
-      } else if (commissionFilter === 'mid') {
-        commissionMatches = item.commissionPercent > 10 && item.commissionPercent <= 20;
-      } else if (commissionFilter === 'high') {
-        commissionMatches = item.commissionPercent > 20;
-      }
-
-      // Job Shift matching (Day, Evening, Night, 24 Hours)
-      let jobShiftMatches = true;
-      if (jobShiftFilter !== 'all') {
-        if (item.type !== 'job') {
-          jobShiftMatches = false;
-        } else {
-          const shiftText = `${item.workingHours || ''} ${item.jobType || ''} ${item.title || ''} ${item.requirements || ''}`.toLowerCase();
-          if (jobShiftFilter === '24h') {
-            jobShiftMatches = Boolean(item.is24Hours) || /24\s*h/i.test(shiftText);
-          } else if (jobShiftFilter === 'day') {
-            jobShiftMatches = !item.is24Hours && /(day\s*shift|morning\s*shift|\bday\b)/i.test(shiftText);
-          } else if (jobShiftFilter === 'evening') {
-            jobShiftMatches = !item.is24Hours && /\bevening\b/i.test(shiftText);
-          } else if (jobShiftFilter === 'night') {
-            jobShiftMatches = !item.is24Hours && /\bnight\b/i.test(shiftText);
-          }
-        }
-      }
-
-      // Job Type matching (Paid Intern, Unpaid Intern, Full-Time)
-      let jobTypeMatches = true;
-      if (jobTypeFilter !== 'all') {
-        if (item.type !== 'job') {
-          jobTypeMatches = false;
-        } else {
-          const typeText = `${item.jobType || ''} ${item.title || ''}`.toLowerCase();
-          if (jobTypeFilter === 'paid_intern') {
-            jobTypeMatches =
-              /paid[\s_-]*intern/i.test(typeText) ||
-              (/intern/i.test(typeText) && item.price > 0 && !/\bunpaid\b/i.test(typeText));
-          } else if (jobTypeFilter === 'unpaid_intern') {
-            jobTypeMatches =
-              /\bunpaid\b/i.test(typeText) || (/intern/i.test(typeText) && item.price === 0);
-          } else if (jobTypeFilter === 'full_time') {
-            jobTypeMatches = /full[\s-]*time/i.test(typeText);
-          }
-        }
-      }
-
-      return countryMatches && cityMatches && tabMatches && catMatches && searchMatches && verifiedMatches && commissionMatches && jobShiftMatches && jobTypeMatches;
-    });
+    const list = allListings.filter((item) => matchesBaseFilters(item, filterParams));
 
     // Apply Sorting
     return list.sort((a, b) => {
@@ -538,7 +527,7 @@ export default function HomePage() {
       }
       return 0; // default newest
     });
-  }, [allListings, currentCountry, selectedCity, activeTab, selectedCategory, committedSearchQuery, verifiedOnly, commissionFilter, jobShiftFilter, jobTypeFilter, sortBy, userCoords, listingDistances]);
+  }, [allListings, filterParams, sortBy, userCoords, listingDistances]);
 
   // Country-level tab counts for Left Sidebar
   const tabCounts = useMemo(() => {
@@ -729,31 +718,46 @@ export default function HomePage() {
         {/* 3-ZONE MODERN FEED LAYOUT: Left Filters/Plan | Center 1-Card News Feed + In-Feed Slider Ads | Right Sponsors/Notices */}
         <div className="lg:grid lg:grid-cols-12 lg:gap-6 items-start">
           
-          {/* LEFT SIDEBAR (Desktop only, sticky — Filters, Categories & User Plan) */}
+          {/* LEFT SIDEBAR (Desktop only: Profile Card on Home & Thoughts; Filters & Categories on Rooms & Jobs) */}
           <div className="hidden lg:block lg:col-span-3 sticky top-20">
-            <FeedLeftSidebar
-              currentCountry={currentCountry}
-              activeTab={activeTab}
-              selectedCity={selectedCity}
-              onCityChange={handleCityChange}
-              selectedCategory={selectedCategory}
-              onCategoryChange={handleCategoryChange}
-              commissionFilter={commissionFilter}
-              onCommissionFilterChange={setCommissionFilter}
-              verifiedOnly={verifiedOnly}
-              onVerifiedOnlyToggle={() => setVerifiedOnly(!verifiedOnly)}
-              jobShiftFilter={jobShiftFilter}
-              onJobShiftFilterChange={setJobShiftFilter}
-              jobTypeFilter={jobTypeFilter}
-              onJobTypeFilterChange={setJobTypeFilter}
-              onResetAllFilters={handleResetAllFilters}
-              onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
-              hasUserLocation={Boolean(userCoords)}
-              detectedCityLabel={detectedCityLabel}
-              isLocating={isLocating}
-              onRequestLocation={handleRequestLocation}
-              onClearLocation={handleClearLocation}
-            />
+            {activeTab === 'all' || activeTab === 'thought' ? (
+              <ProfileSidebarCard
+                activeTab={activeTab}
+                currentCountry={currentCountry}
+                selectedCity={selectedCity}
+                followersCount={networkSummary.myStats.followersCount}
+                followingCount={networkSummary.myStats.followingCount}
+                pendingFollowBackCount={networkSummary.pendingFollowBackCount}
+                myPostsCount={networkSummary.myStats.postsCount}
+                onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+              />
+            ) : (
+              <FeedLeftSidebar
+                currentCountry={currentCountry}
+                activeTab={activeTab}
+                selectedCity={selectedCity}
+                onCityChange={handleCityChange}
+                selectedCategory={selectedCategory}
+                onCategoryChange={handleCategoryChange}
+                commissionFilter={commissionFilter}
+                onCommissionFilterChange={setCommissionFilter}
+                verifiedOnly={verifiedOnly}
+                onVerifiedOnlyToggle={() => setVerifiedOnly(!verifiedOnly)}
+                jobShiftFilter={jobShiftFilter}
+                onJobShiftFilterChange={setJobShiftFilter}
+                jobTypeFilter={jobTypeFilter}
+                onJobTypeFilterChange={setJobTypeFilter}
+                onResetAllFilters={handleResetAllFilters}
+                onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+                hasUserLocation={Boolean(userCoords)}
+                detectedCityLabel={detectedCityLabel}
+                isLocating={isLocating}
+                onRequestLocation={handleRequestLocation}
+                onClearLocation={handleClearLocation}
+                cityCounts={cityCounts}
+                categoryCounts={categoryCounts}
+              />
+            )}
           </div>
 
           {/* CENTER STREAM: Single-Column Facebook/TikTok-Style 1-Card Feed */}
@@ -785,6 +789,8 @@ export default function HomePage() {
                 onBackToDefaultFeed={handleBackToDefaultFeed}
                 onResetAllFilters={handleResetAllFilters}
                 listings={filteredListings}
+                cityCounts={cityCounts}
+                categoryCounts={categoryCounts}
               />
             </div>
 
@@ -845,7 +851,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Feed Header with Result Count & Active Region on Left, Nearest + Sorting Option on Right */}
+            {/* Feed Header with Result Count & Active Region on Left, Sorting Option on Right */}
             <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <h1 className="text-sm sm:text-lg font-black text-[#263445] whitespace-nowrap shrink-0">
@@ -857,40 +863,12 @@ export default function HomePage() {
                     ? '💬 Thoughts' 
                     : 'Live Feed'}
                 </h1>
-                <span className="text-[11px] sm:text-xs font-bold bg-[#FFFFFF] border border-[#DDE3EA] px-2 sm:px-2.5 py-0.5 rounded-full text-[#073B70] truncate max-w-[140px] sm:max-w-none">
+                <span className="text-[11px] sm:text-xs font-bold bg-[#FFFFFF] border border-[#DDE3EA] px-2 sm:px-2.5 py-0.5 rounded-full text-[#073B70] truncate max-w-[130px] sm:max-w-none">
                   📍 {selectedCity === 'All Cities' ? currentCountry : `${selectedCity}`} ({filteredListings.length})
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {/* Quick Nearest Toggle Pill */}
-                <button
-                  type="button"
-                  disabled={isLocating}
-                  onClick={() => {
-                    if (userCoords) {
-                      setSortBy((prev) => (prev === 'nearest' ? 'newest' : 'nearest'));
-                    } else {
-                      handleRequestLocation();
-                    }
-                  }}
-                  title={userCoords ? 'Toggle sorting by nearest distance' : 'Use GPS location to show nearest'}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition shadow-2xs cursor-pointer ${
-                    userCoords && sortBy === 'nearest'
-                      ? 'bg-emerald-50 border-emerald-300 text-[#1E9E5A]'
-                      : 'bg-white border-[#DDE3EA] hover:border-[#073B70] text-[#073B70]'
-                  }`}
-                >
-                  {isLocating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF8500]" />
-                  ) : (
-                    <LocateFixed className={`w-3.5 h-3.5 ${userCoords && sortBy === 'nearest' ? 'text-[#1E9E5A]' : 'text-[#FF8500]'}`} />
-                  )}
-                  <span className="hidden xs:inline sm:inline">
-                    {userCoords && sortBy === 'nearest' ? 'Nearest' : 'Near Me'}
-                  </span>
-                </button>
-
                 {/* Responsive Sorting Dropdown on Right Side */}
                 <div className="relative flex-shrink-0">
                   <button
@@ -1083,9 +1061,17 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* RIGHT SIDEBAR (Desktop only, sticky — Blank unless active Sponsors or Important Notices exist) */}
+          {/* RIGHT SIDEBAR (Desktop only: Network & Topics on Thoughts/Home + Sponsors/Notices) */}
           <div className="hidden lg:block lg:col-span-3 sticky top-20">
-            <FeedRightSidebar currentCountry={currentCountry} />
+            <FeedRightSidebar
+              currentCountry={currentCountry}
+              activeTab={activeTab}
+              recentFollowers={networkSummary.recentFollowers}
+              suggestedProfiles={networkSummary.suggestions}
+              pendingFollowBackCount={networkSummary.pendingFollowBackCount}
+              selectedCategory={selectedCategory}
+              onCategoryChange={handleCategoryChange}
+            />
           </div>
 
         </div>

@@ -41,8 +41,40 @@ import {
   Loader2,
   Cloud,
   RotateCcw,
-  LocateFixed
+  LocateFixed,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  GraduationCap
 } from 'lucide-react';
+
+const JOB_EXPERIENCE_OPTIONS = [
+  'Fresher / No Experience',
+  '0–1 Year',
+  '1–2 Years',
+  '2–5 Years',
+  '5+ Years',
+];
+
+const JOB_QUALIFICATION_OPTIONS = [
+  'Any / Skill-Based',
+  'SEE / SLC',
+  '+2 / High School',
+  'Diploma / Vocational',
+  "Bachelor's Degree",
+  "Master's / Above",
+];
+
+const JOB_BENEFIT_OPTIONS = [
+  'Weekly Off',
+  'Paid Leave',
+  'Festival Bonus',
+  'Overtime Pay',
+  'Health / Medical',
+  'Training Provided',
+  'Lunch / Tea',
+  'Travel Allowance',
+];
 
 const THOUGHT_CATEGORIES = [
   'Seeker Looking',
@@ -204,6 +236,15 @@ function PostPageContent() {
   const [deadline, setDeadline] = useState<string>('');
   const [is24Hours, setIs24Hours] = useState<boolean>(false);
   const [hasFoodAndShelter, setHasFoodAndShelter] = useState<boolean>(false);
+  const [isSalaryNegotiable, setIsSalaryNegotiable] = useState<boolean>(false);
+  const [jobExperience, setJobExperience] = useState<string>('');
+  const [jobQualification, setJobQualification] = useState<string>('');
+  const [showMoreJobDetails, setShowMoreJobDetails] = useState<boolean>(false);
+  const [jobAboutRole, setJobAboutRole] = useState<string>('');
+  const [jobResponsibilities, setJobResponsibilities] = useState<string>('');
+  const [jobSkills, setJobSkills] = useState<string>('');
+  const [jobBenefits, setJobBenefits] = useState<string[]>([]);
+  const [jobBenefitsNote, setJobBenefitsNote] = useState<string>('');
   const [requirements, setRequirements] = useState<string>('');
   const [videoUrl, setVideoUrl] = useState<string>('');
 
@@ -436,6 +477,14 @@ function PostPageContent() {
       deadline,
       is24Hours,
       hasFoodAndShelter,
+      isSalaryNegotiable,
+      jobExperience,
+      jobQualification,
+      jobAboutRole,
+      jobResponsibilities,
+      jobSkills,
+      jobBenefits,
+      jobBenefitsNote,
       requirements,
       videoUrl,
       remarks,
@@ -471,6 +520,14 @@ function PostPageContent() {
     deadline,
     is24Hours,
     hasFoodAndShelter,
+    isSalaryNegotiable,
+    jobExperience,
+    jobQualification,
+    jobAboutRole,
+    jobResponsibilities,
+    jobSkills,
+    jobBenefits,
+    jobBenefitsNote,
     requirements,
     videoUrl,
     remarks,
@@ -507,6 +564,15 @@ function PostPageContent() {
     setDeadline('');
     setIs24Hours(false);
     setHasFoodAndShelter(false);
+    setIsSalaryNegotiable(false);
+    setJobExperience('');
+    setJobQualification('');
+    setShowMoreJobDetails(false);
+    setJobAboutRole('');
+    setJobResponsibilities('');
+    setJobSkills('');
+    setJobBenefits([]);
+    setJobBenefitsNote('');
     setRequirements('');
     setVideoUrl('');
     setRemarks('');
@@ -575,6 +641,17 @@ function PostPageContent() {
           if (typeof d.deadline === 'string') setDeadline(d.deadline);
           if (typeof d.is24Hours === 'boolean') setIs24Hours(d.is24Hours);
           if (typeof d.hasFoodAndShelter === 'boolean') setHasFoodAndShelter(d.hasFoodAndShelter);
+          if (typeof d.isSalaryNegotiable === 'boolean') setIsSalaryNegotiable(d.isSalaryNegotiable);
+          if (typeof d.jobExperience === 'string') setJobExperience(d.jobExperience);
+          if (typeof d.jobQualification === 'string') setJobQualification(d.jobQualification);
+          if (typeof d.jobAboutRole === 'string') setJobAboutRole(d.jobAboutRole);
+          if (typeof d.jobResponsibilities === 'string') setJobResponsibilities(d.jobResponsibilities);
+          if (typeof d.jobSkills === 'string') setJobSkills(d.jobSkills);
+          if (Array.isArray(d.jobBenefits)) setJobBenefits(d.jobBenefits);
+          if (typeof d.jobBenefitsNote === 'string') setJobBenefitsNote(d.jobBenefitsNote);
+          if (d.jobAboutRole || d.jobResponsibilities || d.jobSkills || (Array.isArray(d.jobBenefits) && d.jobBenefits.length > 0)) {
+            setShowMoreJobDetails(true);
+          }
           if (typeof d.requirements === 'string') setRequirements(d.requirements);
           if (typeof d.videoUrl === 'string') setVideoUrl(d.videoUrl);
           if (typeof d.remarks === 'string') setRemarks(d.remarks);
@@ -677,7 +754,8 @@ function PostPageContent() {
   }, [postType, category, selectedArea, city, jobType]);
 
   const isStep1Valid = Boolean(postType && category && category.trim() !== '');
-  const isStep2PriceRequired = postType === 'ROOM' || jobPayMode !== 'unpaid_intern';
+  const isStep2PriceRequired =
+    postType === 'ROOM' || (jobPayMode !== 'unpaid_intern' && !isSalaryNegotiable);
   const isStep2Valid =
     postType === 'THOUGHT' ||
     !isStep2PriceRequired ||
@@ -763,6 +841,29 @@ function PostPageContent() {
       }
     }
 
+    const buildCombinedJobRequirements = () => {
+      const sections: string[] = [];
+      if (jobExperience.trim()) sections.push(`**Experience:** ${jobExperience.trim()}`);
+      if (jobQualification.trim()) sections.push(`**Qualification:** ${jobQualification.trim()}`);
+      if (jobAboutRole.trim()) sections.push(`**About the Role:**\n${jobAboutRole.trim()}`);
+      if (jobResponsibilities.trim()) sections.push(`**Key Responsibilities:**\n${jobResponsibilities.trim()}`);
+      if (jobSkills.trim()) sections.push(`**Required Skills:** ${jobSkills.trim()}`);
+      const benefitsAll = [...jobBenefits, ...(jobBenefitsNote.trim() ? [jobBenefitsNote.trim()] : [])];
+      if (benefitsAll.length > 0) {
+        sections.push(`**Perks & Benefits:** ${benefitsAll.join(', ')}`);
+      }
+      if (requirements.trim()) {
+        sections.push(
+          sections.length > 0
+            ? `**Additional Requirements:**\n${requirements.trim()}`
+            : requirements.trim()
+        );
+      }
+      return sections.join('\n\n').trim();
+    };
+
+    const combinedJobRequirements = postType === 'JOB' ? buildCombinedJobRequirements() : '';
+
     if (postType === 'JOB') {
       if (jobInputMode === 'photo') {
         if (!(title || suggestedTitle).trim()) {
@@ -783,8 +884,8 @@ function PostPageContent() {
           setError('Please specify your workplace / premises name under Other Remarks.');
           return;
         }
-        if (!requirements.trim() || requirements.trim().length < 10) {
-          setError('Please write Job Requirements & Qualifications (at least 10 characters) or switch to Upload Vacancy Photo.');
+        if (!combinedJobRequirements || combinedJobRequirements.length < 10) {
+          setError('Please write Job Requirements & Qualifications or fill Experience / Role Details (at least 10 characters), or switch to Upload Vacancy Photo.');
           return;
         }
         finalImages = [];
@@ -827,6 +928,10 @@ function PostPageContent() {
         thoughtContent: postType === 'THOUGHT' ? thoughtContent : undefined,
         thoughtCategory: postType === 'THOUGHT' ? finalCategory : undefined,
         price: postType === 'THOUGHT' ? 0 : numPrice,
+        pricePeriod:
+          postType === 'JOB' && jobPayMode !== 'unpaid_intern' && isSalaryNegotiable
+            ? 'negotiable'
+            : 'month',
         deposit: postType === 'THOUGHT' ? undefined : (deposit ? Number(deposit) : undefined),
         commissionPercent: postType === 'THOUGHT' ? 0 : commissionPercent,
         country: currentCountry,
@@ -860,7 +965,7 @@ function PostPageContent() {
         deadline: postType === 'JOB' && !isJobPhotoMode && deadline ? deadline : undefined,
         is24Hours: postType === 'JOB' && !isJobPhotoMode ? is24Hours : false,
         hasFoodAndShelter: postType === 'JOB' && !isJobPhotoMode ? hasFoodAndShelter : false,
-        requirements: postType === 'JOB' && !isJobPhotoMode ? requirements : undefined,
+        requirements: postType === 'JOB' && combinedJobRequirements ? combinedJobRequirements : undefined,
         videoUrl: postType === 'ROOM' && videoUrl.trim() ? videoUrl.trim() : undefined,
         videoPlatform: postType === 'ROOM' && videoUrl.trim() ? getVideoPlatformInfo(videoUrl).platform : undefined,
         remarks: remarks.trim() || undefined,
@@ -1445,6 +1550,7 @@ function PostPageContent() {
                         setJobPayMode(opt.id);
                         if (opt.id === 'unpaid_intern') {
                           setPrice('0');
+                          setIsSalaryNegotiable(false);
                           setCommissionPercent(0);
                           setJobType('Unpaid Intern');
                           if (error) setError(null);
@@ -1480,7 +1586,7 @@ function PostPageContent() {
                     : jobPayMode === 'paid_intern'
                     ? `Monthly Stipend (${currencySymbol})`
                     : `Monthly Salary (${currencySymbol})`}{' '}
-                  {(postType === 'ROOM' || jobPayMode !== 'unpaid_intern') && (
+                  {(postType === 'ROOM' || (jobPayMode !== 'unpaid_intern' && !isSalaryNegotiable)) && (
                     <span className="text-red-500">*</span>
                   )}
                 </label>
@@ -1498,8 +1604,14 @@ function PostPageContent() {
                       setPrice(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder={jobPayMode === 'paid_intern' ? '10000' : '20000'}
-                    required={postType === 'ROOM' || jobPayMode !== 'unpaid_intern'}
+                    placeholder={
+                      postType === 'JOB' && isSalaryNegotiable
+                        ? 'Optional base (or leave blank)'
+                        : jobPayMode === 'paid_intern'
+                        ? '10000'
+                        : '20000'
+                    }
+                    required={postType === 'ROOM' || (jobPayMode !== 'unpaid_intern' && !isSalaryNegotiable)}
                     className={`w-full pl-12 pr-4 py-3 rounded-xl bg-[#F2F5F9] border font-bold text-[#073B70] text-base outline-none disabled:opacity-60 ${
                       !isStep2Valid && error
                         ? 'border-red-400 focus:border-red-500 ring-2 ring-red-100'
@@ -1507,6 +1619,25 @@ function PostPageContent() {
                     }`}
                   />
                 </div>
+                {postType === 'JOB' && jobPayMode !== 'unpaid_intern' && (
+                  <label className="mt-2.5 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#F8FBFF] border border-[#CFE0F5] hover:border-[#073B70] cursor-pointer select-none transition">
+                    <input
+                      type="checkbox"
+                      checked={isSalaryNegotiable}
+                      onChange={(e) => {
+                        setIsSalaryNegotiable(e.target.checked);
+                        if (e.target.checked && error) setError(null);
+                      }}
+                      className="w-4 h-4 accent-[#073B70] rounded cursor-pointer shrink-0"
+                    />
+                    <span className="text-xs font-bold text-[#073B70]">
+                      Negotiable Salary
+                    </span>
+                    <span className="text-[10px] text-gray-500 ml-auto">
+                      (Tick if salary is flexible or open)
+                    </span>
+                  </label>
+                )}
                 {!isStep2Valid && error && (
                   <p className="mt-1.5 text-[11px] font-semibold text-[#D93025]">
                     Please enter {step2PriceLabel} ({currencySymbol}) to continue.
@@ -2154,18 +2285,92 @@ function PostPageContent() {
                     </label>
                   </div>
                 ) : (
-                  /* REQUIREMENTS MODE: Rich Requirements Editor */
-                  <div className="space-y-3">
+                  /* REQUIREMENTS MODE: Structured Experience, Qualification & Rich Requirements Editor */
+                  <div className="space-y-4">
+                    {/* Experience & Qualification Quick Pickers */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F8FBFF] border border-[#CFE0F5]">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#073B70] flex items-center gap-1.5">
+                          <Award className="w-3.5 h-3.5 text-[#FF8500]" />
+                          <span>Experience Required</span>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {JOB_EXPERIENCE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setJobExperience(jobExperience === opt ? '' : opt)}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                jobExperience === opt
+                                  ? 'bg-[#073B70] text-white border-[#073B70]'
+                                  : 'bg-white text-[#263445] border-[#DDE3EA] hover:border-[#073B70]'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={jobExperience}
+                          onChange={(e) => setJobExperience(e.target.value)}
+                          placeholder="Or type custom (e.g. 3+ yrs in Tally/Accounting)"
+                          className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#073B70] flex items-center gap-1.5">
+                          <GraduationCap className="w-3.5 h-3.5 text-[#FF8500]" />
+                          <span>Minimum Qualification</span>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {JOB_QUALIFICATION_OPTIONS.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setJobQualification(jobQualification === opt ? '' : opt)}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                jobQualification === opt
+                                  ? 'bg-[#073B70] text-white border-[#073B70]'
+                                  : 'bg-white text-[#263445] border-[#DDE3EA] hover:border-[#073B70]'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={jobQualification}
+                          onChange={(e) => setJobQualification(e.target.value)}
+                          placeholder="Or type custom (e.g. BBS / B.Com / Nursing License)"
+                          className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                        />
+                      </div>
+                    </div>
+
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <label className="block text-xs font-bold text-[#263445]">
                           Job Requirements &amp; Qualifications <span className="text-red-500">*</span>
                         </label>
-                        <span className={`text-[10px] font-bold ${
-                          requirements.trim().length < 10 ? 'text-amber-600' : 'text-emerald-600'
-                        }`}>
-                          {requirements.trim().length} chars {requirements.trim().length < 10 ? '(min 10)' : '✓'}
-                        </span>
+                        {(() => {
+                          const totalLen =
+                            requirements.trim().length +
+                            jobAboutRole.trim().length +
+                            jobResponsibilities.trim().length +
+                            jobSkills.trim().length;
+                          return (
+                            <span
+                              className={`text-[10px] font-bold ${
+                                totalLen < 10 ? 'text-amber-600' : 'text-emerald-600'
+                              }`}
+                            >
+                              {totalLen} chars {totalLen < 10 ? '(min 10)' : '✓'}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                   {/* Formatting Toolbar Header */}
@@ -2255,19 +2460,152 @@ function PostPageContent() {
                     {/* Requirements Textarea */}
                     <textarea
                       ref={textareaRef}
-                      rows={8}
+                      rows={6}
                       value={requirements}
                       onChange={(e) => setRequirements(e.target.value)}
                       onSelect={handleTextSelect}
                       onMouseUp={handleTextSelect}
                       onKeyUp={handleTextSelect}
-                      placeholder="e.g.&#10;• Minimum 1 year experience required&#10;• Punctual, customer-friendly, and trustworthy&#10;• Monthly salary: NPR 20,000 - 25,000&#10;• Shift: 9:00 AM – 5:00 PM"
-                      className="w-full min-h-[180px] sm:min-h-[200px] p-3.5 bg-[#F8FAFC] border border-[#DDE3EA] focus:border-[#073B70] rounded-xl text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed"
+                      placeholder="e.g.&#10;• Punctual, customer-friendly, and trustworthy&#10;• Must be comfortable working in team environment&#10;• Bring CV/citizenship copy during interview"
+                      className="w-full min-h-[140px] sm:min-h-[160px] p-3.5 bg-[#F8FAFC] border border-[#DDE3EA] focus:border-[#073B70] rounded-xl text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed"
                     />
                   </div>
                 </div>
               </div>
                 )}
+
+                {/* Optional LinkedIn-Style "Add More Details" Accordion */}
+                <div className="rounded-2xl border border-[#CFE0F5] bg-[#F8FBFF] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreJobDetails((prev) => !prev)}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#EEF4FF] transition cursor-pointer"
+                  >
+                    <div>
+                      <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#FF8500]" />
+                        <span>Add More Job Details (Optional — Long LinkedIn-Style View)</span>
+                      </span>
+                      <span className="text-[11px] text-gray-500 block mt-0.5">
+                        About Role, Key Responsibilities, Required Skills &amp; Benefits / Perks
+                      </span>
+                    </div>
+                    {showMoreJobDetails ? (
+                      <ChevronUp className="w-4 h-4 text-[#073B70] shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#073B70] shrink-0" />
+                    )}
+                  </button>
+
+                  {showMoreJobDetails && (
+                    <div className="p-4 pt-2 border-t border-[#CFE0F5] space-y-3.5 bg-white">
+                      {jobInputMode === 'photo' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-[#263445] mb-1">
+                              Experience Required
+                            </label>
+                            <input
+                              type="text"
+                              value={jobExperience}
+                              onChange={(e) => setJobExperience(e.target.value)}
+                              placeholder="e.g. 1–2 Years / Fresher"
+                              className="w-full px-3 py-2 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-[#263445] mb-1">
+                              Minimum Qualification
+                            </label>
+                            <input
+                              type="text"
+                              value={jobQualification}
+                              onChange={(e) => setJobQualification(e.target.value)}
+                              placeholder="e.g. +2 / Bachelor's Degree"
+                              className="w-full px-3 py-2 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#263445] mb-1">
+                          About the Role / Employer Summary
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={jobAboutRole}
+                          onChange={(e) => setJobAboutRole(e.target.value)}
+                          placeholder="Describe your company/team, work environment, and what makes this role great..."
+                          className="w-full p-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs text-[#263445] font-medium outline-none leading-relaxed"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#263445] mb-1">
+                          Key Responsibilities
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={jobResponsibilities}
+                          onChange={(e) => setJobResponsibilities(e.target.value)}
+                          placeholder="• Handle daily accounting & billing in Tally&#10;• Prepare monthly VAT & tax reports&#10;• Coordinate with vendors and clients"
+                          className="w-full p-3 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs text-[#263445] font-medium outline-none leading-relaxed"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#263445] mb-1">
+                          Required Skills &amp; Competencies
+                        </label>
+                        <input
+                          type="text"
+                          value={jobSkills}
+                          onChange={(e) => setJobSkills(e.target.value)}
+                          placeholder="e.g. Tally ERP, MS Excel, Communication, Nepali & English Typing"
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-[#263445]">
+                          Perks &amp; Benefits
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {JOB_BENEFIT_OPTIONS.map((benefit) => {
+                            const selected = jobBenefits.includes(benefit);
+                            return (
+                              <button
+                                key={benefit}
+                                type="button"
+                                onClick={() =>
+                                  setJobBenefits((prev) =>
+                                    selected ? prev.filter((b) => b !== benefit) : [...prev, benefit]
+                                  )
+                                }
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                  selected
+                                    ? 'bg-emerald-50 border-emerald-300 text-[#1E9E5A]'
+                                    : 'bg-[#F2F5F9] border-[#DDE3EA] text-gray-600 hover:border-[#073B70]'
+                                }`}
+                              >
+                                {selected && <Check className="w-3 h-3" />}
+                                <span>{benefit}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input
+                          type="text"
+                          value={jobBenefitsNote}
+                          onChange={(e) => setJobBenefitsNote(e.target.value)}
+                          placeholder="Other benefits (e.g. Performance bonus, motorbike fuel allowance)"
+                          className="w-full px-3 py-2 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs font-medium text-[#263445] outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

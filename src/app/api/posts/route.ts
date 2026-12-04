@@ -82,30 +82,109 @@ export async function GET(req: NextRequest) {
         ? Math.min(200, Math.round(requestedLimit))
         : 60;
 
-      const posts = await prisma.post.findMany({
-        where,
-        include: {
-          poster: {
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              role: true,
-              posterRole: true,
-              plan: true,
-              avatarUrl: true,
-              isStudentVerified: true,
-              isPhoneVerified: true,
-              rating: true,
-              dealsCompleted: true,
+      const session = mine ? await getSession() : await getSession().catch(() => null);
+
+      let posts: any[] = [];
+      try {
+        posts = await (prisma.post as any).findMany({
+          where,
+          include: {
+            poster: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                role: true,
+                posterRole: true,
+                plan: true,
+                avatarUrl: true,
+                bio: true,
+                coverUrl: true,
+                isStudentVerified: true,
+                isPhoneVerified: true,
+                rating: true,
+                dealsCompleted: true,
+              },
             },
           },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: queryLimit,
-      });
+          orderBy: { createdAt: 'desc' },
+          take: queryLimit,
+        });
+      } catch {
+        posts = await prisma.post.findMany({
+          where,
+          include: {
+            poster: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                role: true,
+                posterRole: true,
+                plan: true,
+                avatarUrl: true,
+                isStudentVerified: true,
+                isPhoneVerified: true,
+                rating: true,
+                dealsCompleted: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: queryLimit,
+        });
+      }
 
-      return NextResponse.json({ success: true, posts });
+      // Batch-hydrate follow status & follower counts in a single pass (zero N+1)
+      let enrichedPosts = posts;
+      try {
+        const posterIds = Array.from(
+          new Set(posts.map((p: any) => p.poster?.id || p.posterId).filter(Boolean))
+        ) as string[];
+
+        if (posterIds.length > 0 && (prisma as any).follow) {
+          const [followerCounts, myFollowingRows, myFollowerRows] = await Promise.all([
+            (prisma as any).follow.groupBy({
+              by: ['followingId'],
+              where: { followingId: { in: posterIds } },
+              _count: { _all: true },
+            }),
+            session?.userId
+              ? (prisma as any).follow.findMany({
+                  where: { followerId: session.userId, followingId: { in: posterIds } },
+                  select: { followingId: true },
+                })
+              : Promise.resolve([]),
+            session?.userId
+              ? (prisma as any).follow.findMany({
+                  where: { followerId: { in: posterIds }, followingId: session.userId },
+                  select: { followerId: true },
+                })
+              : Promise.resolve([]),
+          ]);
+
+          const countMap = new Map<string, number>();
+          for (const row of followerCounts || []) {
+            countMap.set(row.followingId, row._count?._all ?? 0);
+          }
+          const followingSet = new Set((myFollowingRows || []).map((r: any) => r.followingId));
+          const followedBySet = new Set((myFollowerRows || []).map((r: any) => r.followerId));
+
+          enrichedPosts = posts.map((p: any) => {
+            const pid = p.poster?.id || p.posterId;
+            return {
+              ...p,
+              posterFollowersCount: pid ? countMap.get(pid) ?? 0 : 0,
+              isFollowingPoster: pid ? followingSet.has(pid) : false,
+              isFollowedByPoster: pid ? followedBySet.has(pid) : false,
+            };
+          });
+        }
+      } catch {
+        // Follow table not pushed yet — leave follow metadata undefined gracefully
+      }
+
+      return NextResponse.json({ success: true, posts: enrichedPosts });
     } catch (dbErr) {
       return NextResponse.json({ success: true, posts: [] });
     }
@@ -166,9 +245,11 @@ export async function POST(req: NextRequest) {
     const isJob = upperType === 'JOB';
     const isUnpaidOrInternJob =
       isJob && /(unpaid|intern|volunteer)/i.test(String(jobType || ''));
+    const isNegotiableJob =
+      isJob && String(pricePeriod || '').trim().toLowerCase() === 'negotiable';
 
     // Strict validation: Required fields
-    if (!upperType || !category || !title || (!isThought && !isUnpaidOrInternJob && (price === undefined || price === null || price === '')) || !area) {
+    if (!upperType || !category || !title || (!isThought && !isUnpaidOrInternJob && !isNegotiableJob && (price === undefined || price === null || price === '')) || !area) {
       return NextResponse.json(
         {
           error: isThought
@@ -186,7 +267,7 @@ export async function POST(req: NextRequest) {
       ? Number(commissionPercent)
       : 10;
 
-    if (!isThought && (isNaN(numPrice) || (isUnpaidOrInternJob ? numPrice < 0 : numPrice <= 0))) {
+    if (!isThought && (isNaN(numPrice) || (isUnpaidOrInternJob || isNegotiableJob ? numPrice < 0 : numPrice <= 0))) {
       return NextResponse.json({ error: 'Please enter a valid price.' }, { status: 400 });
     }
 

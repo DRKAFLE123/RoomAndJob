@@ -6,6 +6,7 @@ import { ChevronDown, Check } from 'lucide-react';
 export interface FilterDropdownOption {
   value: string;
   label: string;
+  count?: number;
 }
 
 export interface FilterDropdownGroup {
@@ -48,13 +49,15 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
     }
   }, [isOpen]);
 
-  const selectedLabel = useMemo(() => {
+  const selectedOption = useMemo(() => {
     for (const group of groups) {
       const match = group.options.find((opt) => opt.value === value);
-      if (match) return match.label;
+      if (match) return match;
     }
-    return placeholder;
-  }, [groups, value, placeholder]);
+    return undefined;
+  }, [groups, value]);
+
+  const selectedLabel = selectedOption?.label ?? placeholder;
 
   return (
     <div className="w-full min-w-0">
@@ -69,11 +72,18 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
         }`}
       >
         <span className="truncate flex-1 text-left min-w-0">{selectedLabel}</span>
-        <ChevronDown
-          className={`w-4 h-4 shrink-0 text-[#073B70] transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : 'opacity-70'
-          }`}
-        />
+        <div className="flex items-center gap-1.5 shrink-0">
+          {typeof selectedOption?.count === 'number' && (
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-white border border-[#DDE3EA] text-[#073B70]">
+              {selectedOption.count}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-4 h-4 shrink-0 text-[#073B70] transition-transform duration-200 ${
+              isOpen ? 'rotate-180' : 'opacity-70'
+            }`}
+          />
+        </div>
       </button>
 
       {isOpen && (
@@ -108,7 +118,22 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
                       <span className="flex-1 min-w-0 whitespace-normal break-words leading-snug">
                         {opt.label}
                       </span>
-                      {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {typeof opt.count === 'number' && (
+                          <span
+                            className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : opt.count > 0
+                                ? 'bg-[#EEF4FF] text-[#073B70]'
+                                : 'bg-gray-100 text-gray-400'
+                            }`}
+                          >
+                            {opt.count}
+                          </span>
+                        )}
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </div>
                     </button>
                   );
                 })}

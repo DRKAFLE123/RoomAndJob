@@ -99,10 +99,12 @@ export interface Listing {
   type: PostType;
   title: string;
   category: RoomCategory | JobCategory | ThoughtCategory | string;
-  price: number; // Monthly rent or salary (0 for thoughts)
-  pricePeriod?: 'month' | 'day' | 'hour';
+  price: number; // Monthly rent or salary (0 for thoughts or Negotiable without base amount)
+  pricePeriod?: 'month' | 'day' | 'hour' | 'negotiable';
   deposit?: number;
   vacancies?: number;
+  experience?: string;
+  qualification?: string;
   commissionAmount: number;
   commissionPercent: number;
   country?: string;
@@ -115,6 +117,11 @@ export interface Listing {
   posterId?: string;
   posterName: string;
   posterAvatar?: string;
+  posterBio?: string;
+  posterCoverUrl?: string;
+  posterFollowersCount?: number;
+  isFollowingPoster?: boolean;
+  isFollowedByPoster?: boolean;
   posterRole: 'Student Poster' | 'Local Resident' | 'Verified Employer' | 'Owner' | 'Verified Agency';
   posterType?: 'person' | 'agency'; // 'P' or 'A'
   posterPlan?: 'FREE' | 'PRO' | 'BUSINESS';
@@ -212,4 +219,25 @@ export interface UpgradeRequest {
   reviewedAt?: string;
   reviewedBy?: string;
   adminNote?: string;
+}
+
+export interface NetworkProfileSummary {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  bio?: string | null;
+  posterType: 'person' | 'agency';
+  plan: 'FREE' | 'PRO' | 'BUSINESS';
+  isVerified: boolean;
+  city?: string | null;
+  country?: string | null;
+  rating: number;
+  dealsCompleted: number;
+  postsCount: number;
+  followersCount: number;
+  followingCount?: number;
+  isFollowing: boolean;
+  followsYou: boolean;
+  followedAt?: string;
 }

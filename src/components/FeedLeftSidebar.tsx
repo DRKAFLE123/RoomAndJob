@@ -21,6 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { CITIES_BY_COUNTRY } from '@/data/starterAreas';
 import { getRoomCategoriesForCountry } from '@/data/roomCategories';
 import { getJobCategoriesForCountry } from '@/data/jobCategories';
+import { lookupCityCount } from '@/lib/filterCounts';
 
 interface FeedLeftSidebarProps {
   currentCountry: string;
@@ -44,6 +45,8 @@ interface FeedLeftSidebarProps {
   isLocating?: boolean;
   onRequestLocation?: () => void;
   onClearLocation?: () => void;
+  cityCounts?: Record<string, number>;
+  categoryCounts?: Record<string, number>;
 }
 
 const THOUGHT_CATEGORIES = [
@@ -79,6 +82,8 @@ export const FeedLeftSidebar: React.FC<FeedLeftSidebarProps> = ({
   isLocating = false,
   onRequestLocation,
   onClearLocation,
+  cityCounts,
+  categoryCounts,
 }) => {
   const { user, openAuthModal } = useAuth();
   const [openDropdown, setOpenDropdown] = useState<'city' | 'commission' | 'category' | 'shift' | 'jobType' | null>(null);
@@ -92,18 +97,52 @@ export const FeedLeftSidebar: React.FC<FeedLeftSidebarProps> = ({
   const jobCategories = getJobCategoriesForCountry(currentCountry);
   const thoughtCategoryItems = THOUGHT_CATEGORIES.filter((c) => c !== 'All Thoughts');
 
+  const getCatCount = (cat: string) => (categoryCounts ? categoryCounts[cat] ?? 0 : undefined);
+  const allCatCount = categoryCounts ? categoryCounts.__ALL__ ?? 0 : undefined;
+
   const categoryGroups: FilterDropdownGroup[] =
     activeTab === 'job'
-      ? [{ options: [{ value: '', label: 'All Jobs' }, ...jobCategories.map((c) => ({ value: c, label: c }))] }]
+      ? [
+          {
+            options: [
+              { value: '', label: 'All Jobs', count: allCatCount },
+              ...jobCategories.map((c) => ({ value: c, label: c, count: getCatCount(c) })),
+            ],
+          },
+        ]
       : activeTab === 'room'
-      ? [{ options: [{ value: '', label: 'All Rooms' }, ...roomCategories.map((c) => ({ value: c, label: c }))] }]
+      ? [
+          {
+            options: [
+              { value: '', label: 'All Rooms', count: allCatCount },
+              ...roomCategories.map((c) => ({ value: c, label: c, count: getCatCount(c) })),
+            ],
+          },
+        ]
       : activeTab === 'thought'
-      ? [{ options: THOUGHT_CATEGORIES.map((c) => ({ value: c.startsWith('All') ? '' : c, label: c })) }]
+      ? [
+          {
+            options: THOUGHT_CATEGORIES.map((c) => ({
+              value: c.startsWith('All') ? '' : c,
+              label: c,
+              count: c.startsWith('All') ? allCatCount : getCatCount(c),
+            })),
+          },
+        ]
       : [
-          { options: [{ value: '', label: 'All Categories' }] },
-          { label: 'Jobs & Hiring', options: jobCategories.map((c) => ({ value: c, label: c })) },
-          { label: 'Rooms & Flats', options: roomCategories.map((c) => ({ value: c, label: c })) },
-          { label: 'Chautari Thoughts', options: thoughtCategoryItems.map((c) => ({ value: c, label: c })) },
+          { options: [{ value: '', label: 'All Categories', count: allCatCount }] },
+          {
+            label: 'Jobs & Hiring',
+            options: jobCategories.map((c) => ({ value: c, label: c, count: getCatCount(c) })),
+          },
+          {
+            label: 'Rooms & Flats',
+            options: roomCategories.map((c) => ({ value: c, label: c, count: getCatCount(c) })),
+          },
+          {
+            label: 'Chautari Thoughts',
+            options: thoughtCategoryItems.map((c) => ({ value: c, label: c, count: getCatCount(c) })),
+          },
         ];
 
   const hasActiveFilter =
@@ -180,7 +219,7 @@ export const FeedLeftSidebar: React.FC<FeedLeftSidebarProps> = ({
           <FilterDropdown
             value={selectedCity}
             onChange={onCityChange}
-            groups={[{ options: cities.map((c) => ({ value: c, label: c })) }]}
+            groups={[{ options: cities.map((c) => ({ value: c, label: c, count: lookupCityCount(cityCounts, c) })) }]}
             isOpen={openDropdown === 'city'}
             onToggle={() => toggleDropdown('city')}
             onClose={() => setOpenDropdown(null)}

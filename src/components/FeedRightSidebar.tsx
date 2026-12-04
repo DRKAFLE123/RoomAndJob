@@ -8,10 +8,17 @@ import {
   MessageCircle,
   PhoneCall,
   ExternalLink,
+  Users,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  MessageSquare,
 } from 'lucide-react';
-import { SponsoredBanner } from '@/types';
+import { SponsoredBanner, NetworkProfileSummary } from '@/types';
 import { mockSponsoredBanners } from '@/data/sponsoredBanners';
 import { getStoredPartners } from '@/data/partnersStore';
+import { FollowButton } from '@/components/FollowButton';
+import { getAvatarGradientClass, getOptimizedImageUrl } from '@/lib/imageUtils';
 
 export interface PlatformNotice {
   id: string;
@@ -21,19 +28,43 @@ export interface PlatformNotice {
   linkHref?: string;
 }
 
+const THOUGHT_TOPIC_CHIPS = [
+  'All Thoughts',
+  'Scam Alert',
+  'Area Question',
+  'Rental Advice',
+  'Seeker Looking',
+  'Selling Furniture',
+  'Selling Furnished Room',
+  'Community Discussion',
+];
+
 interface FeedRightSidebarProps {
   currentCountry: string;
+  activeTab?: 'all' | 'room' | 'job' | 'thought';
   notices?: PlatformNotice[];
+  recentFollowers?: NetworkProfileSummary[];
+  suggestedProfiles?: NetworkProfileSummary[];
+  pendingFollowBackCount?: number;
+  selectedCategory?: string;
+  onCategoryChange?: (cat: string) => void;
 }
 
 /**
  * Right Sidebar:
- * Intentionally clean/blank unless active Sponsors/Advertisements
- * or Important Notices/Updates exist.
+ * - On Thoughts (and Home): shows Recent Followers (Follow Back), Suggested Profiles,
+ *   and Chautari Topics alongside Sponsors/Notices.
+ * - On Rooms & Jobs: stays clean unless Sponsors or Important Notices exist.
  */
 export const FeedRightSidebar: React.FC<FeedRightSidebarProps> = ({
   currentCountry,
+  activeTab = 'all',
   notices = [],
+  recentFollowers = [],
+  suggestedProfiles = [],
+  pendingFollowBackCount = 0,
+  selectedCategory = '',
+  onCategoryChange,
 }) => {
   const [allAds, setAllAds] = useState<SponsoredBanner[]>(mockSponsoredBanners);
 
@@ -50,12 +81,197 @@ export const FeedRightSidebar: React.FC<FeedRightSidebarProps> = ({
     );
   }, [allAds, currentCountry]);
 
-  if (activeSponsors.length === 0 && notices.length === 0) {
+  const showNetworkWidgets = activeTab === 'thought' || activeTab === 'all';
+  const visibleSuggestions = suggestedProfiles.slice(0, activeTab === 'thought' ? 4 : 3);
+  const visibleRecentFollowers = recentFollowers.slice(0, 3);
+
+  const hasContent =
+    activeSponsors.length > 0 ||
+    notices.length > 0 ||
+    (showNetworkWidgets &&
+      (visibleSuggestions.length > 0 || visibleRecentFollowers.length > 0 || activeTab === 'thought'));
+
+  if (!hasContent) {
     return null;
   }
 
   return (
     <aside className="space-y-4">
+      {/* THOUGHTS & HOME: RECENT FOLLOWERS (FOLLOW BACK) */}
+      {showNetworkWidgets && visibleRecentFollowers.length > 0 && (
+        <div className="bg-white rounded-3xl border border-[#DDE3EA] p-4 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
+              <UserCheck className="w-4 h-4 text-[#FF8500]" />
+              <span>Recent Followers</span>
+              {pendingFollowBackCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-[#FF8500]" title={`${pendingFollowBackCount} pending follow back`} />
+              )}
+            </span>
+            <Link
+              href="/network"
+              className="text-[11px] font-bold text-[#073B70] hover:underline"
+            >
+              View all &rarr;
+            </Link>
+          </div>
+
+          <div className="space-y-2.5">
+            {visibleRecentFollowers.map((person) => (
+              <div
+                key={person.id}
+                className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]/80"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 overflow-hidden ${
+                      person.avatarUrl ? 'bg-slate-200' : getAvatarGradientClass(person.name)
+                    }`}
+                  >
+                    {person.avatarUrl ? (
+                      <img
+                        src={getOptimizedImageUrl(person.avatarUrl, 96)}
+                        alt={person.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{person.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs font-bold text-[#263445] truncate">{person.name}</span>
+                      <span className="text-[9px] font-black px-1 rounded bg-white border border-gray-200 text-gray-600 shrink-0">
+                        {person.posterType === 'agency' ? 'A' : 'P'}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-gray-500 block truncate">
+                      Followed you{person.city ? ` • ${person.city}` : ''}
+                    </span>
+                  </div>
+                </div>
+                <FollowButton
+                  targetUserId={person.id}
+                  targetName={person.name}
+                  initialIsFollowing={person.isFollowing}
+                  initialFollowsYou
+                  initialFollowersCount={person.followersCount}
+                  compact
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* THOUGHTS & HOME: WHO TO FOLLOW SHORT PROFILES */}
+      {showNetworkWidgets && visibleSuggestions.length > 0 && (
+        <div className="bg-white rounded-3xl border border-[#DDE3EA] p-4 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-[#1E9E5A]" />
+              <span>People &amp; Agencies to Follow</span>
+            </span>
+            <Link
+              href="/network"
+              className="text-[11px] font-bold text-[#073B70] hover:underline shrink-0"
+            >
+              My Network &rarr;
+            </Link>
+          </div>
+
+          <div className="space-y-2.5">
+            {visibleSuggestions.map((profile) => (
+              <div
+                key={profile.id}
+                className="flex items-start justify-between gap-2.5 pb-2.5 last:pb-0 border-b last:border-b-0 border-[#F1F5F9]"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 overflow-hidden mt-0.5 ${
+                      profile.avatarUrl ? 'bg-slate-200' : getAvatarGradientClass(profile.name)
+                    }`}
+                  >
+                    {profile.avatarUrl ? (
+                      <img
+                        src={getOptimizedImageUrl(profile.avatarUrl, 96)}
+                        alt={profile.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{profile.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-xs font-extrabold text-[#263445] truncate">
+                        {profile.name}
+                      </span>
+                      <span className="text-[9px] font-black px-1 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                        {profile.posterType === 'agency' ? 'A' : 'P'}
+                      </span>
+                      {profile.isVerified && (
+                        <ShieldCheck className="w-3 h-3 text-[#1E9E5A] shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-[11px] text-gray-500 line-clamp-1">
+                      {profile.bio || `${profile.posterType === 'agency' ? 'Company / Agency' : 'Local Member'}${profile.city ? ` • ${profile.city}` : ''}`}
+                    </p>
+                    <span className="text-[10px] text-gray-400 font-medium">
+                      {profile.postsCount} {profile.postsCount === 1 ? 'post' : 'posts'} · {profile.followersCount} followers
+                    </span>
+                  </div>
+                </div>
+                <FollowButton
+                  targetUserId={profile.id}
+                  targetName={profile.name}
+                  initialIsFollowing={profile.isFollowing}
+                  initialFollowsYou={profile.followsYou}
+                  initialFollowersCount={profile.followersCount}
+                  compact
+                />
+              </div>
+            ))}
+          </div>
+
+          <Link
+            href="/network"
+            className="w-full py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF4FF] border border-[#E2E8F0] text-center text-[11px] font-extrabold text-[#073B70] block transition"
+          >
+            Discover More Profiles in My Network &rarr;
+          </Link>
+        </div>
+      )}
+
+      {/* THOUGHTS TAB: CHAUTARI COMMUNITY TOPICS (Replaces left filter on Thoughts) */}
+      {activeTab === 'thought' && onCategoryChange && (
+        <div className="bg-white rounded-3xl border border-[#DDE3EA] p-4 shadow-xs space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-black text-[#167A45]">
+            <MessageSquare className="w-4 h-4 text-[#1E9E5A]" />
+            <span>Chautari Thoughts Topics</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {THOUGHT_TOPIC_CHIPS.map((topic) => {
+              const isAll = topic === 'All Thoughts';
+              const isSelected = isAll ? !selectedCategory : selectedCategory === topic;
+              return (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => onCategoryChange(isAll ? '' : topic)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#1E9E5A] text-white border-[#1E9E5A] shadow-2xs'
+                      : 'bg-[#F8FAFC] text-[#263445] border-[#E2E8F0] hover:border-[#1E9E5A]/50'
+                  }`}
+                >
+                  {topic}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {/* 1. IMPORTANT NOTICES / UPDATES (shown only when present) */}
       {notices.length > 0 && (
         <div className="bg-white rounded-3xl border border-amber-200 p-4 shadow-xs space-y-3">

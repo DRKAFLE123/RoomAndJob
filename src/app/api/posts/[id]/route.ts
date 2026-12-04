@@ -12,6 +12,22 @@ const POSTER_SELECT = {
   posterRole: true,
   plan: true,
   avatarUrl: true,
+  bio: true,
+  coverUrl: true,
+  isStudentVerified: true,
+  isPhoneVerified: true,
+  rating: true,
+  dealsCompleted: true,
+};
+
+const LEGACY_POSTER_SELECT = {
+  id: true,
+  name: true,
+  phone: true,
+  role: true,
+  posterRole: true,
+  plan: true,
+  avatarUrl: true,
   isStudentVerified: true,
   isPhoneVerified: true,
   rating: true,
@@ -19,20 +35,26 @@ const POSTER_SELECT = {
 };
 
 async function findPostByIdOrAlt(id: string) {
-  let post = await prisma.post.findUnique({
-    where: { id },
-    include: { poster: { select: POSTER_SELECT } },
-  });
-
-  if (!post) {
-    const altId = id.startsWith('post_') ? id.replace(/^post_/, '') : `post_${id}`;
-    post = await prisma.post.findUnique({
-      where: { id: altId },
-      include: { poster: { select: POSTER_SELECT } },
+  const findWithSelect = async (selectObj: any) => {
+    let post = await (prisma.post as any).findUnique({
+      where: { id },
+      include: { poster: { select: selectObj } },
     });
-  }
+    if (!post) {
+      const altId = id.startsWith('post_') ? id.replace(/^post_/, '') : `post_${id}`;
+      post = await (prisma.post as any).findUnique({
+        where: { id: altId },
+        include: { poster: { select: selectObj } },
+      });
+    }
+    return post;
+  };
 
-  return post;
+  try {
+    return await findWithSelect(POSTER_SELECT);
+  } catch {
+    return await findWithSelect(LEGACY_POSTER_SELECT);
+  }
 }
 
 function isPostOwnerOrAdmin(
@@ -63,7 +85,44 @@ export async function GET(
         return NextResponse.json({ error: 'Post not found' }, { status: 404 });
       }
 
-      return NextResponse.json({ success: true, post });
+      let enrichedPost = post;
+      try {
+        const posterId = post.poster?.id || post.posterId;
+        const session = await getSession().catch(() => null);
+        if (posterId && (prisma as any).follow) {
+          const [followersCount, isFollowingRow, followsYouRow] = await Promise.all([
+            (prisma as any).follow.count({ where: { followingId: posterId } }),
+            session?.userId
+              ? (prisma as any).follow.findUnique({
+                  where: {
+                    followerId_followingId: {
+                      followerId: session.userId,
+                      followingId: posterId,
+                    },
+                  },
+                })
+              : Promise.resolve(null),
+            session?.userId
+              ? (prisma as any).follow.findUnique({
+                  where: {
+                    followerId_followingId: {
+                      followerId: posterId,
+                      followingId: session.userId,
+                    },
+                  },
+                })
+              : Promise.resolve(null),
+          ]);
+          enrichedPost = {
+            ...post,
+            posterFollowersCount: followersCount ?? 0,
+            isFollowingPoster: Boolean(isFollowingRow),
+            isFollowedByPoster: Boolean(followsYouRow),
+          };
+        }
+      } catch {}
+
+      return NextResponse.json({ success: true, post: enrichedPost });
     } catch (dbErr) {
       return NextResponse.json({ error: 'Database record not found' }, { status: 404 });
     }

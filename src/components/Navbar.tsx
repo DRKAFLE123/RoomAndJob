@@ -41,6 +41,7 @@ import { UpgradePackageModal } from './UpgradePackageModal';
 import { PostTypeModal } from './PostTypeModal';
 import { PackageTier } from '@/types';
 import { buildSeoPath } from '@/utils/seoUrl';
+import { COVER_PRESETS } from './ProfileSidebarCard';
 
 export interface CountryOption {
   code: string;
@@ -97,6 +98,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Profile Settings Form State
   const [editName, setEditName] = useState(user?.name || '');
   const [editAvatarUrl, setEditAvatarUrl] = useState(user?.avatarUrl || '');
+  const [editBio, setEditBio] = useState(user?.bio || '');
+  const [editCoverUrl, setEditCoverUrl] = useState(user?.coverUrl || 'preset:navy-gold');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState<string | null>(null);
 
   // Sync state if user loads later or logs out
@@ -108,7 +112,26 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     if (user.name && !editName) setEditName(user.name);
     if (user.avatarUrl && !editAvatarUrl) setEditAvatarUrl(user.avatarUrl);
+    if (user.bio && !editBio) setEditBio(user.bio);
+    if (user.coverUrl) setEditCoverUrl(user.coverUrl);
   }, [user]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOpenSettings = () => {
+      if (user) {
+        setEditName(user.name || '');
+        setEditAvatarUrl(user.avatarUrl || '');
+        setEditBio(user.bio || '');
+        setEditCoverUrl(user.coverUrl || 'preset:navy-gold');
+        setIsSettingsOpen(true);
+      } else {
+        openAuthModal();
+      }
+    };
+    window.addEventListener('roomandjob_open_profile_settings', handleOpenSettings);
+    return () => window.removeEventListener('roomandjob_open_profile_settings', handleOpenSettings);
+  }, [user, openAuthModal]);
 
   // Facebook-Style Scroll Auto-Hide System:
   // - Scrolling down: smoothly slides header up (-translate-y-full) and bottom nav down (translate-y-full)
@@ -231,51 +254,35 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </div>
 
-            {/* 2. CENTER: Switch Bar Navigation (Desktop only, perfectly centered) */}
-            <div className="hidden md:flex flex-1 justify-center">
-              <div className="flex items-center p-1 bg-[#F2F5F9] rounded-xl border border-[#DDE3EA]">
-                <button
-                  onClick={() => handleNavTabSelect('all')}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    isFeedPage && activeTab === 'all'
-                      ? 'bg-[#073B70] text-white shadow-xs'
-                      : 'text-[#263445] hover:text-[#073B70]'
-                  }`}
-                >
-                  Home
-                </button>
-                <button
-                  onClick={() => handleNavTabSelect('room')}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    isFeedPage && activeTab === 'room'
-                      ? 'bg-[#073B70] text-white shadow-xs'
-                      : 'text-[#263445] hover:text-[#073B70]'
-                  }`}
-                >
-                  Rooms &amp; Flats
-                </button>
-                <button
-                  onClick={() => handleNavTabSelect('job')}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                    isFeedPage && activeTab === 'job'
-                      ? 'bg-[#073B70] text-white shadow-xs'
-                      : 'text-[#263445] hover:text-[#073B70]'
-                  }`}
-                >
-                  Jobs
-                </button>
-                <button
-                  onClick={() => handleNavTabSelect('thought')}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer ${
-                    isFeedPage && activeTab === 'thought'
-                      ? 'bg-[#073B70] text-white shadow-xs'
-                      : 'text-[#263445] hover:text-[#073B70]'
-                  }`}
-                >
-                  <span>💬 Thoughts</span>
-                </button>
+            {/* 2. CENTER: LinkedIn-Style Icon-Above-Label Navigation (Desktop) */}
+            <nav className="hidden md:flex flex-1 justify-center h-full">
+              <div className="flex items-stretch gap-1 lg:gap-3 h-full">
+                {[
+                  { id: 'all' as const, label: 'Home', Icon: Home, activeColor: 'text-[#073B70] border-[#073B70]' },
+                  { id: 'room' as const, label: 'Rooms', Icon: Building2, activeColor: 'text-[#073B70] border-[#073B70]' },
+                  { id: 'job' as const, label: 'Jobs', Icon: Briefcase, activeColor: 'text-[#073B70] border-[#073B70]' },
+                  { id: 'thought' as const, label: 'Thoughts', Icon: MessageSquare, activeColor: 'text-[#167A45] border-[#1E9E5A]' },
+                ].map(({ id, label, Icon, activeColor }) => {
+                  const isActive = isFeedPage && activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handleNavTabSelect(id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex flex-col items-center justify-center gap-0.5 px-4 lg:px-5 h-full border-b-2 transition cursor-pointer ${
+                        isActive
+                          ? `${activeColor} font-black`
+                          : 'border-transparent text-gray-500 hover:text-[#073B70] font-semibold'
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
+                      <span className="text-[11px] leading-none tracking-tight">{label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </nav>
 
             {/* 3. RIGHT: Utility Cluster (Country Selector + Post CTA + Profile Menu) */}
             <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
@@ -608,22 +615,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             </span>
                           </Link>
 
-                          {/* 4. Payments & Holds */}
-                          <Link
-                            href="/dashboard#holds"
-                            onClick={() => setIsProfileOpen(false)}
-                            className="w-full flex items-center justify-between px-3 py-2 font-bold text-[#263445] hover:bg-[#F2F5F9] hover:text-[#073B70] rounded-xl transition"
-                          >
-                            <span className="flex items-center gap-2">
-                              <Clock className="w-4 h-4 text-blue-600" />
-                              <span>Payments &amp; Holds</span>
-                            </span>
-                            <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-md">
-                              48–72h Window
-                            </span>
-                          </Link>
-
-                          {/* 5. Upgrade Packages */}
+                          {/* 4. Upgrade Packages */}
                           <button
                             onClick={() => {
                               setIsProfileOpen(false);
@@ -930,6 +922,52 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </div>
 
+            {/* Cover Banner Selector (LinkedIn-style Card Cover) */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-gray-700 block">Profile Cover Banner</label>
+              <div className="grid grid-cols-3 gap-2">
+                {COVER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setEditCoverUrl(preset.id)}
+                    className={`h-10 rounded-xl ${preset.gradient} border-2 transition relative overflow-hidden cursor-pointer ${
+                      editCoverUrl === preset.id
+                        ? 'border-[#FF8500] ring-2 ring-[#FF8500]/30'
+                        : 'border-white/60 opacity-85 hover:opacity-100'
+                    }`}
+                  >
+                    <span className="absolute bottom-1 left-1.5 text-[9px] font-black text-white drop-shadow">
+                      {preset.label.split(' ')[0]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <input
+                type="url"
+                value={editCoverUrl.startsWith('preset:') ? '' : editCoverUrl}
+                onChange={(e) => setEditCoverUrl(e.target.value || 'preset:navy-gold')}
+                placeholder="Or paste custom cover photo URL (https://...)"
+                className="w-full text-xs px-3 py-2 rounded-xl border border-[#DDE3EA] focus:outline-none focus:border-[#073B70]"
+              />
+            </div>
+
+            {/* Bio / Headline */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-gray-700 block">Short Bio / Headline</label>
+                <span className="text-[10px] text-gray-400">{editBio.length}/220</span>
+              </div>
+              <textarea
+                rows={2}
+                maxLength={220}
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                placeholder="e.g. Verified IT Hiring Agency in Kathmandu • Looking for 1BHK near Patan"
+                className="w-full text-xs sm:text-sm px-3.5 py-2 rounded-xl border border-[#DDE3EA] focus:outline-none focus:border-[#073B70] text-[#263445] resize-none"
+              />
+            </div>
+
             {/* 1 Mobile Number = 1 Account (Permanently Locked) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -971,17 +1009,39 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  updateUser({ name: editName, avatarUrl: editAvatarUrl });
+                disabled={isSavingProfile}
+                onClick={async () => {
+                  setIsSavingProfile(true);
+                  const cleanBio = editBio.trim() || null;
+                  const cleanCover = editCoverUrl.trim() || 'preset:navy-gold';
+                  updateUser({
+                    name: editName,
+                    avatarUrl: editAvatarUrl,
+                    bio: cleanBio,
+                    coverUrl: cleanCover,
+                  });
+                  try {
+                    await fetch('/api/auth/me', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        name: editName,
+                        avatarUrl: editAvatarUrl || null,
+                        bio: cleanBio,
+                        coverUrl: cleanCover,
+                      }),
+                    });
+                  } catch {}
+                  setIsSavingProfile(false);
                   setProfileSuccessMsg('Profile updated successfully!');
                   setTimeout(() => {
                     setProfileSuccessMsg(null);
                     setIsSettingsOpen(false);
                   }, 1200);
                 }}
-                className="px-5 py-2 text-xs font-black text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shadow-xs transition active:scale-95"
+                className="px-5 py-2 text-xs font-black text-white bg-[#073B70] hover:bg-[#062f59] rounded-xl shadow-xs transition active:scale-95 disabled:opacity-60 cursor-pointer"
               >
-                Save Changes
+                {isSavingProfile ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
@@ -1142,13 +1202,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-bold text-[#073B70] block">How Direct Service Charge Works</span>
                 <p className="text-gray-600 text-[11px] leading-relaxed">
                   RoomAndJob is a pure mediator. Seekers and posters negotiate and settle direct service charges directly upon room inspection or job offer acceptance. We do not hold escrow custody.
-                </p>
-              </div>
-
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                <span className="font-bold text-[#073B70] block">48–72h Confirmation Window</span>
-                <p className="text-gray-600 text-[11px] leading-relaxed">
-                  During the 48–72h period following a room visit or job start, seekers can verify living conditions or job terms before the listing is finalized in the platform records.
                 </p>
               </div>
 

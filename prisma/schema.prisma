@@ -77,6 +77,8 @@ model User {
   rating            Float        @default(0)
   dealsCompleted    Int          @default(0)
   avatarUrl         String?
+  bio               String?
+  coverUrl          String?
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
@@ -89,9 +91,24 @@ model User {
   sessions          Session[]
   savedSearches     SavedSearch[]
   upgradeRequests   UpgradeRequest[]
+  following         Follow[]     @relation("UserFollowing")
+  followers         Follow[]     @relation("UserFollowers")
 
   @@index([phone])
   @@index([email])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
 }
 
 model OtpVerification {

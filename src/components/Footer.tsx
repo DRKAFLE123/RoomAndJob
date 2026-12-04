@@ -126,11 +126,6 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard#holds" className="hover:text-[#073B70] transition">
-                  48–72h Payment Holds
-                </Link>
-              </li>
-              <li>
                 <Link href="/dashboard" className="hover:text-[#073B70] transition flex items-center gap-1">
                   <Crown className="w-3.5 h-3.5 text-[#FF8500]" />
                   <span>Pro &amp; Premium Packages</span>
