@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Users,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   MessageSquare,
 } from 'lucide-react';
@@ -81,8 +80,8 @@ export const FeedRightSidebar: React.FC<FeedRightSidebarProps> = ({
     );
   }, [allAds, currentCountry]);
 
-  const showNetworkWidgets = activeTab === 'thought' || activeTab === 'all';
-  const visibleSuggestions = suggestedProfiles.slice(0, activeTab === 'thought' ? 4 : 3);
+  const showNetworkWidgets = activeTab === 'thought';
+  const visibleSuggestions = suggestedProfiles.slice(0, 4);
   const visibleRecentFollowers = recentFollowers.slice(0, 3);
 
   const hasContent =

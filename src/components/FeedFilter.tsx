@@ -17,7 +17,6 @@ import {
   Store,
   Home,
   Briefcase,
-  Sparkles,
   ExternalLink,
   Clock,
   TrendingUp,
@@ -930,11 +929,12 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
       )}
 
       {/* =========================================================================
-          3. THIN FACEBOOK/LINKEDIN-STYLE POST THOUGHT COMPOSER BAR (In place of Search)
-          - Clicking the pill takes the user directly to /post?type=thought
-          - Search overlay & mobile Filter drawer remain accessible via the top Navbar Search button
+          3. TAB-SPECIFIC CENTER TOP BAR (When not in full search mode)
+          - Home ('all'): Nothing shown -> Banners flow directly into Live Feed
+          - Rooms ('room') & Jobs ('job'): Inline Search Bar + Mobile Filter trigger
+          - Thoughts ('thought'): Thin Facebook/LinkedIn-style Post Thought Bar -> /post?type=thought
          ========================================================================= */}
-      {!isSearchMode && (
+      {!isSearchMode && activeTab === 'thought' && (
         <div className="mb-3 sm:mb-4">
           <div className="flex items-center rounded-2xl border border-[#DDE3EA] bg-white px-3 py-2 gap-2.5 shadow-xs">
             {/* User Avatar */}
@@ -975,6 +975,51 @@ export const FeedFilter: React.FC<FeedFilterProps> = ({
                 <span>Post</span>
               </span>
             </Link>
+          </div>
+        </div>
+      )}
+
+      {!isSearchMode && (activeTab === 'room' || activeTab === 'job') && (
+        <div className="mb-4">
+          <div className="flex items-center rounded-2xl border border-[#DDE3EA] bg-white p-1.5 gap-2 focus-within:border-[#073B70] transition shadow-xs">
+            {/* Free-Text Search Input (Tapping/Clicking activates active search overlay) */}
+            <div className="relative flex-1 flex items-center min-w-0">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onFocus={openSearch}
+                onClick={openSearch}
+                placeholder={
+                  activeTab === 'job'
+                    ? `Search jobs, role, or area in ${selectedCity === 'All Cities' ? currentCountry : selectedCity}...`
+                    : `Search rooms, flats, or tole (e.g. Baneshwor, कोठा)...`
+                }
+                className="w-full pl-10 pr-3 py-2 bg-transparent text-base sm:text-sm font-medium text-[#263445] outline-none placeholder-gray-400 cursor-text"
+              />
+            </div>
+
+            {/* MOBILE & TABLET ONLY (< lg): Single Clean Filter Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setIsMobileFilterOpen(true)}
+              className={`lg:hidden inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs active:scale-95 ${
+                activeFilterCount > 0
+                  ? 'bg-[#073B70] text-white'
+                  : 'bg-[#F2F5F9] border border-gray-200 text-[#073B70] hover:bg-gray-100'
+              }`}
+              title="Filter Listings"
+              aria-label="Filter Listings"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#FF8500] text-white text-[10px] font-black flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       )}

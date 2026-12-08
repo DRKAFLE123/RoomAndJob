@@ -27,10 +27,12 @@ import {
   ChevronRight,
   Users,
   EyeOff,
-  Trash2
+  Trash2,
+  Maximize2
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { FollowButton } from '@/components/FollowButton';
+import { FullScreenPhotoViewer } from '@/components/FullScreenPhotoViewer';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
 import { formatDistanceLabel } from '@/lib/geoUtils';
@@ -110,6 +112,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   const [showContact, setShowContact] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isManagingPost, setIsManagingPost] = useState(false);
+  const [fullscreenPhotoIdx, setFullscreenPhotoIdx] = useState<number | null>(null);
 
   const isOwnerOrAdmin = Boolean(
     user &&
@@ -631,6 +634,21 @@ export const ListingCard: React.FC<ListingCardProps> = ({
                 </span>
               </div>
 
+              {/* Fullscreen Expand Trigger (opens photo full-screen according to ratio without leaving feed) */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setFullscreenPhotoIdx(safeIdx);
+                }}
+                title="Open photo full screen"
+                aria-label="Open photo full screen"
+                className="absolute bottom-2.5 left-2.5 z-[3] w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 backdrop-blur-md text-white flex items-center justify-center transition active:scale-90 cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+
               {/* Photo Counter Pill when multi-photo */}
               {totalImgs > 1 && (
                 <div className="absolute bottom-2.5 right-2.5 z-[2] px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md text-white text-[10px] font-bold pointer-events-none">
@@ -730,11 +748,51 @@ export const ListingCard: React.FC<ListingCardProps> = ({
         );
       })()}
 
-      {/* 3. CARD CONTENT DETAILS (Price / Monthly Rent neatly managed in body so small photos are never overlapped) */}
+      {/* 3. CARD CONTENT DETAILS (Title-First Hierarchy -> Location -> Monthly Amount + Service Fee) */}
       <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2.5">
         <div>
-          {/* Clean Monthly Rent / Salary Row (Price on Left, One-Time Service Charge on Right) */}
-          <div className="flex items-start justify-between gap-2 mb-1.5">
+          {/* 1. PROMINENT TITLE AT TOP */}
+          <Link 
+            href={getListingDetailUrl(listing)}
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
+                sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
+              }
+            }}
+          >
+            <h2
+              className={`font-black text-[#073B70] text-[15px] sm:text-[17px] leading-snug group-hover:text-[#FF8500] transition-colors line-clamp-2 ${
+                listing.type === 'room' ? 'min-h-[2.5rem] sm:min-h-[2.85rem]' : ''
+              }`}
+            >
+              {listing.title}
+            </h2>
+          </Link>
+
+          {/* 2. LOCATION, DISTANCE & LANDMARK */}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-[#263445] min-w-0">
+              <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 self-center" />
+              <span className="truncate">{listing.area}, {listing.city}</span>
+              {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
+                <span className="text-[10px] font-extrabold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md shrink-0">
+                  {formatDistanceLabel(distanceKm)}
+                </span>
+              )}
+            </div>
+            {listing.landmark && (
+              <span 
+                className="text-[11px] text-gray-400 font-normal truncate max-w-[48%] shrink-0 text-right" 
+                title={listing.landmark}
+              >
+                ({listing.landmark})
+              </span>
+            )}
+          </div>
+
+          {/* 3. AMOUNT PER MONTH + ONE-TIME SERVICE CHARGE BOX BELOW */}
+          <div className="mt-2.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2">
             <div className="min-w-0">
               {listing.type === 'job' && listing.pricePeriod === 'negotiable' ? (
                 listing.price > 0 ? (
@@ -809,46 +867,6 @@ export const ListingCard: React.FC<ListingCardProps> = ({
                   : 'One-Time service fee'}
               </span>
             </div>
-          </div>
-
-          {/* Title */}
-          <Link 
-            href={getListingDetailUrl(listing)}
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                sessionStorage.setItem('roomandjob_feed_scroll_pos', window.scrollY.toString());
-                sessionStorage.setItem('roomandjob_last_listing_id', listing.id);
-              }
-            }}
-          >
-            <h2
-              className={`font-bold text-[#263445] text-sm sm:text-base leading-snug group-hover:text-[#073B70] transition-colors line-clamp-2 ${
-                listing.type === 'room' ? 'min-h-[2.45rem] sm:min-h-[2.75rem]' : ''
-              }`}
-            >
-              {listing.title}
-            </h2>
-          </Link>
-
-          {/* Location, Distance & Landmark (Cleanly Aligned) */}
-          <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-[#263445] min-w-0">
-              <MapPin className="w-3.5 h-3.5 text-[#FF8500] shrink-0 self-center" />
-              <span className="truncate">{listing.area}, {listing.city}</span>
-              {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
-                <span className="text-[10px] font-extrabold text-[#1E9E5A] bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-md shrink-0">
-                  {formatDistanceLabel(distanceKm)}
-                </span>
-              )}
-            </div>
-            {listing.landmark && (
-              <span 
-                className="text-[11px] text-gray-400 font-normal truncate max-w-[48%] shrink-0 text-right" 
-                title={listing.landmark}
-              >
-                ({listing.landmark})
-              </span>
-            )}
           </div>
 
           {/* Facility / Tag Pills (Single crisp row for uniform Room cards) */}
@@ -1063,6 +1081,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({
       </div>
 
     </article>
+
+    {/* Mobile-First Full-Screen Ratio-Preserving Photo Viewer */}
+    <FullScreenPhotoViewer
+      images={listing.images || []}
+      initialIndex={fullscreenPhotoIdx ?? 0}
+      title={listing.title}
+      isOpen={fullscreenPhotoIdx !== null}
+      onClose={() => setFullscreenPhotoIdx(null)}
+    />
 
     {/* 5. PUBLIC QUESTIONS & ANSWERS MODAL (Non-disruptive, does not stretch grid cards) */}
     <ListingQAModal

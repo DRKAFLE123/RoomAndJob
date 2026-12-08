@@ -24,7 +24,6 @@ import {
   ExternalLink, 
   PlusCircle, 
   CheckCircle2, 
-  Sparkles,
   ArrowRight,
   Send,
   Building2,
@@ -172,7 +171,7 @@ export default function PartnersPage() {
 
           <div className="relative z-10 max-w-3xl space-y-3.5">
             <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-xs font-bold text-white shadow-xs">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF8500]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#FF8500]" />
               <span>Official Business &amp; Service Partners</span>
               <span className="text-gray-300">•</span>
               <span>{selectedCountry}</span>

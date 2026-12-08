@@ -38,7 +38,6 @@ import {
   ListOrdered,
   Video,
   ExternalLink,
-  Sparkles,
   Loader2,
   Cloud,
   RotateCcw,
@@ -1243,7 +1242,7 @@ function PostPageContent() {
                 />
               </div>
 
-              {/* Thoughts */}
+              {/* Thoughts + Attached Photo Footer Toolbar */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-[#263445]">
@@ -1253,13 +1252,63 @@ function PostPageContent() {
                     {thoughtContent.trim().length} chars {thoughtContent.trim().length < 10 ? '(min 10 required)' : '✓'}
                   </span>
                 </div>
-                <textarea
-                  rows={5}
-                  value={thoughtContent}
-                  onChange={(e) => setThoughtContent(e.target.value)}
-                  placeholder="Share your thoughts or question..."
-                  className="w-full p-3.5 rounded-xl bg-[#F2F5F9] border border-[#DDE3EA] focus:border-[#073B70] text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed resize-y"
-                />
+
+                <div className="rounded-2xl bg-[#F2F5F9] border border-[#DDE3EA] focus-within:border-[#073B70] transition overflow-hidden">
+                  <textarea
+                    rows={5}
+                    value={thoughtContent}
+                    onChange={(e) => setThoughtContent(e.target.value)}
+                    placeholder="Share your thoughts or question..."
+                    className="w-full p-3.5 bg-transparent text-xs sm:text-sm text-[#263445] font-medium outline-none leading-relaxed resize-y"
+                  />
+
+                  {/* Compact Previews inside Composer Box */}
+                  {images.length > 0 && (
+                    <div className="px-3 pb-2.5 flex items-center gap-2 flex-wrap">
+                      {images.map((img, idx) => (
+                        <div
+                          key={idx}
+                          className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-[#DDE3EA] bg-white shadow-2xs group"
+                        >
+                          <img src={img} alt={`Attached ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-1 right-1 p-1 bg-black/70 hover:bg-red-600 text-white rounded-full transition cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Bottom Toolbar inside Thought Input with Small Photo Icon */}
+                  <div className="px-3 py-2 bg-white/90 border-t border-[#DDE3EA]/80 flex items-center justify-between gap-2">
+                    {images.length < 4 ? (
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#F2F5F9] hover:bg-[#E8EEF5] border border-[#DDE3EA] text-xs font-bold text-[#073B70] cursor-pointer transition">
+                        <Camera className="w-3.5 h-3.5 text-[#1E9E5A] shrink-0" />
+                        <span>{images.length > 0 ? `Add Photo (${images.length}/4)` : 'Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleFileUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    ) : (
+                      <span className="text-[11px] font-bold text-emerald-700">
+                        4/4 photos attached
+                      </span>
+                    )}
+
+                    <span className="text-[10px] text-gray-400 font-medium">
+                      {isUploadingPhoto ? 'Uploading...' : 'Optional • up to 4 photos'}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Location Tag */}
@@ -1315,56 +1364,6 @@ function PostPageContent() {
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Photo Upload (Picture Support) */}
-              <div>
-                <label className="block text-xs font-bold text-[#263445] mb-1.5">
-                  Attach Photos / Pictures <span className="text-gray-400 font-normal">(Optional, up to 4 images)</span>
-                </label>
-                
-                {/* Uploaded Thumbnails Grid */}
-                {images.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                    {images.map((img, idx) => (
-                      <div key={idx} className="relative aspect-video rounded-xl overflow-hidden border border-[#DDE3EA] group bg-gray-100">
-                        <img src={img} alt={`Attached ${idx + 1}`} className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveImage(idx)}
-                          className="absolute top-1.5 right-1.5 p-1 bg-red-600 hover:bg-red-700 text-white rounded-lg transition cursor-pointer shadow-xs"
-                          title="Remove photo"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Upload Button */}
-                {images.length < 4 && (
-                  <label className="border-2 border-dashed border-[#DDE3EA] hover:border-[#073B70] rounded-2xl p-4 sm:p-5 flex items-center justify-center gap-3 cursor-pointer bg-[#F8FAFC] hover:bg-blue-50/40 transition">
-                    <div className="w-9 h-9 rounded-full bg-blue-100 text-[#073B70] flex items-center justify-center shrink-0">
-                      <Camera className="w-5 h-5" />
-                    </div>
-                    <div className="text-left">
-                      <span className="text-xs font-bold text-[#073B70] block">
-                        Upload Pictures (Notice, room photo, flyer, screenshot)
-                      </span>
-                      <span className="text-[10px] text-gray-500">
-                        Click or drag images here • JPG, PNG, WebP supported
-                      </span>
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                )}
               </div>
 
               {error && (
@@ -2559,7 +2558,7 @@ function PostPageContent() {
                   >
                     <div>
                       <span className="text-xs font-black text-[#073B70] flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#FF8500]" />
+                        <FileText className="w-3.5 h-3.5 text-[#FF8500]" />
                         <span>Add More Job Details (Optional — Long LinkedIn-Style View)</span>
                       </span>
                       <span className="text-[11px] text-gray-500 block mt-0.5">

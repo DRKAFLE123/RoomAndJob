@@ -196,7 +196,7 @@ export interface UpgradePackage {
   recommended?: boolean;
   badgeLabel?: string;
   buttonLabel: string;
-  iconName?: 'Sparkles' | 'ShieldCheck' | 'Zap' | 'Crown' | 'Building';
+  iconName?: 'User' | 'ShieldCheck' | 'Zap' | 'Crown' | 'Building';
 }
 
 export type UpgradeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';

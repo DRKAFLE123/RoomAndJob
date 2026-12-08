@@ -191,6 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     !pathname?.startsWith('/privacy') &&
     !pathname?.startsWith('/terms') &&
     !pathname?.startsWith('/verify-email') &&
+    !pathname?.startsWith('/network') &&
     !pathname?.startsWith('/listing/');
 
   const handleNavTabSelect = (tab: 'all' | 'room' | 'job' | 'thought') => {

@@ -14,7 +14,6 @@ import {
   HelpCircle, 
   AlertTriangle, 
   Search, 
-  Sparkles, 
   MessageSquare,
   Bookmark,
   Check,
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ListingQAModal } from '@/components/ListingQAModal';
 import { FollowButton } from '@/components/FollowButton';
+import { FullScreenPhotoViewer } from '@/components/FullScreenPhotoViewer';
 import { formatCompactTime } from '@/components/ListingCard';
 import { getListingDetailUrl } from '@/utils/seoUrl';
 import { getAvatarGradientClass, getOptimizedImageUrl, getPhotoFrameMode } from '@/lib/imageUtils';
@@ -48,6 +48,8 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
   const [isQAModalOpen, setIsQAModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [imgRatio, setImgRatio] = useState<number | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [fullscreenPhotoIdx, setFullscreenPhotoIdx] = useState<number | null>(null);
   const [isManagingPost, setIsManagingPost] = useState(false);
 
   const isOwnerOrAdmin = Boolean(
@@ -327,18 +329,40 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
               {thought.title}
             </h3>
 
-            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-normal whitespace-pre-line">
-              {thought.thoughtContent || thought.remarks || 'Community discussion topic.'}
-            </p>
+            {(() => {
+              const bodyText = thought.thoughtContent || thought.remarks || 'Community discussion topic.';
+              const isLongText = bodyText.length > 200 || bodyText.split('\n').length > 4;
+              return (
+                <div className="space-y-1">
+                  <p
+                    className={`text-xs sm:text-sm text-gray-700 leading-relaxed font-normal whitespace-pre-line ${
+                      isLongText && !isExpanded ? 'line-clamp-4' : ''
+                    }`}
+                  >
+                    {bodyText}
+                  </p>
+                  {isLongText && (
+                    <button
+                      type="button"
+                      onClick={() => setIsExpanded((prev) => !prev)}
+                      className="text-xs font-extrabold text-[#073B70] hover:text-[#FF8500] transition cursor-pointer"
+                    >
+                      {isExpanded ? 'See less' : '... See more'}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
-          {/* 3. OPTIONAL MEDIA OR ACCENT CALLOUT */}
-          {thought.images && thought.images.length > 0 ? (() => {
+          {/* 3. OPTIONAL MEDIA (Single adaptive frame OR multi-photo grid) OR ACCENT CALLOUT */}
+          {thought.images && thought.images.length === 1 ? (() => {
             const optimizedSrc = getOptimizedImageUrl(thought.images[0], 900);
             const frameMode = getPhotoFrameMode(imgRatio);
             return (
               <div
-                className={`relative -mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden bg-[#EDF2F7] border-y sm:border border-gray-200 flex items-center justify-center ${
+                onClick={() => setFullscreenPhotoIdx(0)}
+                className={`relative -mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden bg-[#EDF2F7] border-y sm:border border-gray-200 flex items-center justify-center cursor-zoom-in ${
                   frameMode === 'contain' ? 'h-[300px] sm:h-[380px]' : ''
                 }`}
               >
@@ -371,7 +395,36 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
                 />
               </div>
             );
-          })() : (
+          })() : thought.images && thought.images.length > 1 ? (
+            <div className="-mx-3.5 sm:mx-0 sm:rounded-2xl overflow-hidden border-y sm:border border-gray-200 bg-[#EDF2F7] grid grid-cols-2 gap-1">
+              {thought.images.slice(0, 4).map((rawSrc, idx) => {
+                const isThreeFirst = thought.images.length === 3 && idx === 0;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setFullscreenPhotoIdx(idx)}
+                    className={`relative overflow-hidden bg-slate-200 cursor-zoom-in group/img ${
+                      isThreeFirst ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/3]'
+                    }`}
+                  >
+                    <img
+                      src={getOptimizedImageUrl(rawSrc, 720)}
+                      alt={`${thought.title} photo ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover/img:scale-105 transition duration-300"
+                    />
+                    {idx === 3 && thought.images.length > 4 && (
+                      <div className="absolute inset-0 bg-black/55 text-white font-black text-lg flex items-center justify-center">
+                        +{thought.images.length - 4}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
             <div className="p-2.5 sm:p-3 bg-gradient-to-r from-blue-50/50 via-slate-50 to-indigo-50/40 rounded-xl sm:rounded-2xl border border-gray-100 flex items-center justify-between gap-2 text-[11px] text-gray-500">
               <span className="flex items-center gap-1.5 font-medium truncate">
                 <span className="w-2 h-2 rounded-full bg-[#1E9E5A] animate-pulse shrink-0"></span>
@@ -461,6 +514,15 @@ export const ThoughtCard: React.FC<ThoughtCardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Mobile-First Full-Screen Ratio-Preserving Photo Viewer */}
+      <FullScreenPhotoViewer
+        images={thought.images || []}
+        initialIndex={fullscreenPhotoIdx ?? 0}
+        title={thought.title}
+        isOpen={fullscreenPhotoIdx !== null}
+        onClose={() => setFullscreenPhotoIdx(null)}
+      />
 
       {/* COMMUNITY ANSWERS & REPLIES MODAL */}
       <ListingQAModal

@@ -1,21 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
   Users,
   MapPin,
   Crown,
-  Sparkles,
+  User,
   LogIn,
   PenLine,
   MessageSquare,
   Star,
-  Briefcase,
+  PlusCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getAvatarGradientClass, getOptimizedImageUrl } from '@/lib/imageUtils';
+import { PostTypeModal } from '@/components/PostTypeModal';
 
 export const COVER_PRESETS: Array<{ id: string; label: string; gradient: string }> = [
   {
@@ -65,6 +66,7 @@ interface ProfileSidebarCardProps {
   myPostsCount?: number;
   onOpenUpgradeModal?: () => void;
   onEditProfile?: () => void;
+  onPostClick?: () => void;
 }
 
 export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
@@ -77,8 +79,10 @@ export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
   myPostsCount = 0,
   onOpenUpgradeModal,
   onEditProfile,
+  onPostClick,
 }) => {
   const { user, openAuthModal } = useAuth();
+  const [isLocalPostModalOpen, setIsLocalPostModalOpen] = useState(false);
 
   if (!user) {
     return (
@@ -134,7 +138,20 @@ export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
     }
   };
 
+  const handlePostAndEarnClick = () => {
+    if (onPostClick) {
+      onPostClick();
+      return;
+    }
+    if (!user) {
+      openAuthModal('/post');
+    } else {
+      setIsLocalPostModalOpen(true);
+    }
+  };
+
   return (
+    <>
     <aside className="space-y-4">
       {/* 1. LINKEDIN-STYLE MINI PROFILE CARD (Cover + Avatar + Bio + Stats) */}
       <div className="bg-white rounded-3xl border border-[#DDE3EA] overflow-hidden shadow-xs">
@@ -294,13 +311,14 @@ export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
                 <span>Share a Thought</span>
               </Link>
             ) : (
-              <Link
-                href="/post"
-                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-xs font-black flex items-center justify-center gap-1.5 transition shadow-2xs"
+              <button
+                type="button"
+                onClick={handlePostAndEarnClick}
+                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF5500] hover:from-[#e66a00] hover:to-[#e64a00] text-white text-xs font-black flex items-center justify-center gap-1.5 transition shadow-2xs cursor-pointer"
               >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Post Room or Job</span>
-              </Link>
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Post and Earn</span>
+              </button>
             )}
           </div>
         </div>
@@ -315,8 +333,10 @@ export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
           <span className="text-xs font-black text-[#073B70] flex items-center gap-1 mt-0.5">
             {user.plan === 'BUSINESS' ? (
               <Crown className="w-3.5 h-3.5 text-[#FF8500]" />
+            ) : user.plan === 'PRO' ? (
+              <Star className="w-3.5 h-3.5 text-[#FF8500] fill-[#FF8500]" />
             ) : (
-              <Sparkles className="w-3.5 h-3.5 text-[#FF8500]" />
+              <User className="w-3.5 h-3.5 text-[#073B70]" />
             )}
             <span>
               {user.plan === 'BUSINESS' ? 'Business Verified' : user.plan === 'PRO' ? 'Pro Poster' : 'Free Member'}
@@ -334,5 +354,13 @@ export const ProfileSidebarCard: React.FC<ProfileSidebarCardProps> = ({
         )}
       </div>
     </aside>
+
+    {!onPostClick && (
+      <PostTypeModal
+        isOpen={isLocalPostModalOpen}
+        onClose={() => setIsLocalPostModalOpen(false)}
+      />
+    )}
+    </>
   );
 };

@@ -730,6 +730,7 @@ export default function HomePage() {
                 pendingFollowBackCount={networkSummary.pendingFollowBackCount}
                 myPostsCount={networkSummary.myStats.postsCount}
                 onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+                onPostClick={handleHeroPostClick}
               />
             ) : (
               <FeedLeftSidebar

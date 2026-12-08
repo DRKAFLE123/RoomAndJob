@@ -11,7 +11,6 @@ import {
   Star,
   ArrowLeft,
   Search,
-  Sparkles,
   LogIn,
   AlertCircle,
   Loader2,
@@ -360,7 +359,7 @@ export default function MyNetworkPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm sm:text-base font-black text-[#073B70] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#1E9E5A]" />
+                    <Users className="w-4 h-4 text-[#1E9E5A]" />
                     <span>People, Companies &amp; Posters You May Want to Follow</span>
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">

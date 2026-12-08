@@ -15,6 +15,7 @@ import { getListingDetailUrl, parseListingIdFromSlug } from '@/utils/seoUrl';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import { mapApiPostToListing, clearFeedCache, parseStructuredJobSections } from '@/lib/postMapper';
 import { FollowButton } from '@/components/FollowButton';
+import { FullScreenPhotoViewer } from '@/components/FullScreenPhotoViewer';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -58,8 +59,8 @@ import {
   Trash2,
   Award,
   GraduationCap,
-  Sparkles,
-  ListChecks
+  ListChecks,
+  Maximize2
 } from 'lucide-react';
 import { getVideoPlatformInfo } from '@/lib/videoUtils';
 
@@ -346,9 +347,10 @@ export default function ListingDetailPage() {
     return Number((sum / reviews.length).toFixed(1));
   }, [reviews, listing.posterRating, listing.dealsCompleted]);
 
-  // Report Modal State
+  // Report Modal & Gallery Fullscreen State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isPosterPhotoLightboxOpen, setIsPosterPhotoLightboxOpen] = useState(false);
+  const [isGalleryFullscreenOpen, setIsGalleryFullscreenOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Already Taken');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSuccess, setReportSuccess] = useState(false);
@@ -559,8 +561,31 @@ export default function ListingDetailPage() {
                       alt={listing.title}
                       draggable={false}
                       decoding="async"
-                      className="relative z-[1] w-full h-full object-contain p-1 transition-opacity duration-200 block select-none"
+                      onClick={() => {
+                        const swipeMoved =
+                          touchStart !== null &&
+                          touchEnd !== null &&
+                          Math.abs(touchStart - touchEnd) > 15;
+                        if (!swipeMoved) {
+                          setIsGalleryFullscreenOpen(true);
+                        }
+                      }}
+                      className="relative z-[1] w-full h-full object-contain p-1 transition-opacity duration-200 block select-none cursor-zoom-in"
                     />
+
+                    {/* Mobile & Desktop Fullscreen Photo Expand Button */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsGalleryFullscreenOpen(true);
+                      }}
+                      title="Open photo full screen"
+                      aria-label="Open photo full screen"
+                      className="absolute bottom-2.5 right-2.5 sm:bottom-12 sm:right-4 z-[3] p-2 rounded-full bg-black/60 hover:bg-black/85 backdrop-blur-md text-white transition active:scale-90 cursor-pointer"
+                    >
+                      <Maximize2 className="w-4 h-4" />
+                    </button>
 
                     {/* Watermark Logo (desktop/tablet so mobile counter pill stays uncluttered) */}
                     <div className="hidden sm:block absolute bottom-4 right-4 z-[2] bg-black/40 px-3 py-1 rounded-lg text-white text-[11px] font-bold tracking-wider select-none pointer-events-none">
@@ -1080,7 +1105,7 @@ export default function ListingDetailPage() {
                         {jobSections.benefits && (
                           <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2">
                             <h4 className="text-xs font-black text-[#1E9E5A] uppercase tracking-wider flex items-center gap-1.5">
-                              <Sparkles className="w-4 h-4 text-[#1E9E5A]" />
+                              <CheckCircle2 className="w-4 h-4 text-[#1E9E5A]" />
                               <span>Perks &amp; Benefits</span>
                             </h4>
                             <p className="text-xs sm:text-sm text-[#263445] whitespace-pre-line leading-relaxed font-medium">
@@ -1866,6 +1891,15 @@ export default function ListingDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Mobile-First Full-Screen Ratio-Preserving Gallery Viewer */}
+      <FullScreenPhotoViewer
+        images={galleryImages}
+        initialIndex={activePhotoIndex}
+        title={listing.title}
+        isOpen={isGalleryFullscreenOpen}
+        onClose={() => setIsGalleryFullscreenOpen(false)}
+      />
 
       {/* =========================================================================
           FULL POSTER PROFILE PICTURE & TRUST LIGHTBOX MODAL
